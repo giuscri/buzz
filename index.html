@@ -11,7 +11,7 @@ span{display:grid;place-items:center;background:radial-gradient(ellipse at 42% 1
 @media(prefers-reduced-motion:reduce){span{transition:none}}
 main{position:relative}
 #snow{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-#snow i{position:absolute;top:-24px;color:#effaff;font-style:normal;animation:fall linear infinite}
+#snow i{position:absolute;top:-24px;border-radius:50%;background:#effaff;animation:fall linear infinite}
 @keyframes fall{
  0%{transform:translate(-12px,0)}
  50%{transform:translate(12px,calc(50dvh + 24px)) rotate(90deg)}
@@ -23,12 +23,12 @@ main{position:relative}
 <main><button id=hit><span>DING</span></button></main>
 <script>
 const sky=document.querySelector('#snow');
-const count=Math.min(150,Math.max(58,innerWidth/8));
+const count=Math.min(900,Math.max(348,innerWidth*.75));
 for(let i=0;i<count;i++){
  const flake=document.createElement('i');
- const depth=Math.random(), duration=19-11*depth;
- flake.textContent=i%6?'•':'❄';
- flake.style.cssText=`left:${Math.random()*100}%;font-size:${(i%6?5:10)+9*depth}px;
+ const depth=Math.random(), duration=14-10*depth;
+ const size=1.5+5*depth*depth;
+ flake.style.cssText=`left:${Math.random()*100}%;width:${size}px;height:${size}px;
    opacity:${.25+.6*depth};animation-duration:${duration}s;animation-delay:${-duration*Math.random()}s`;
  sky.append(flake);
 }
