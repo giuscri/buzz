@@ -10,32 +10,58 @@ span{display:grid;place-items:center;background:radial-gradient(ellipse at 42% 1
 .pressed span{transform:translateY(0);box-shadow:inset 0 3px 6px #66000b88,inset 0 -2px 3px #89051144,0 0 1px #49000966;transition-duration:20ms}
 @media(prefers-reduced-motion:reduce){span{transition:none}}
 main{position:relative}
-#snow{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-#snow i{position:absolute;top:-24px;border-radius:50%;background:#effaff;animation:fall linear infinite}
-@keyframes fall{
- 0%{transform:translate(-12px,0)}
- 50%{transform:translate(12px,calc(50dvh + 24px)) rotate(90deg)}
- 100%{transform:translate(-12px,calc(100dvh + 48px)) rotate(180deg)}
-}
-@media(prefers-reduced-motion:reduce){#snow i{animation-play-state:paused}}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 </style>
-<div id=snow aria-hidden=true></div>
+<canvas id=snow aria-hidden=true></canvas>
 <main><button id=hit><span>DING</span></button></main>
 <script>
-const sky=document.querySelector('#snow');
-const count=Math.min(900,Math.max(348,innerWidth*.75));
-for(let i=0;i<count;i++){
- const flake=document.createElement('i');
- const depth=Math.random(), duration=14-10*depth;
- const size=1.5+5*depth*depth;
- flake.style.cssText=`left:${Math.random()*100}%;width:${size}px;height:${size}px;
-   opacity:${.25+.6*depth};animation-duration:${duration}s;animation-delay:${-duration*Math.random()}s`;
- sky.append(flake);
+const sky=document.querySelector('#snow'), pen=sky.getContext('2d');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const rand=Math.random, tau=Math.PI*2;
+let w,h,flakes,burst=[],last=0,frame;
+function resize(){
+ w=sky.clientWidth;h=sky.clientHeight;
+ const scale=Math.min(devicePixelRatio,2);
+ sky.width=w*scale;sky.height=h*scale;pen.setTransform(scale,0,0,scale,0,0);
+ flakes=Array.from({length:Math.min(900,Math.max(348,w*.75))},()=>({x:rand()*w,y:rand()*h,r:.8+2.5*rand()**2,vx:0,vy:0}));
+ burst=[];cancelAnimationFrame(frame);draw(performance.now());
 }
+function explode(){
+ if(reduced.matches)return;
+ for(const f of flakes){
+  const a=Math.atan2(f.y-h/2,f.x-w/2), speed=350+rand()*900;
+  f.vx=Math.cos(a)*speed;f.vy=Math.sin(a)*speed;
+ }
+ burst=burst.slice(-840);
+ for(let i=0;i<420;i++){
+  const a=rand()*tau, speed=(.45+rand()*2.9)*Math.max(w,h);
+  burst.push({x:w/2,y:h/2,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-240,r:1+rand()*4,life:.45+rand()*.65});
+ }
+}
+function draw(now){
+ const dt=Math.min(.04,(now-last)/1000);last=now;
+ pen.clearRect(0,0,w,h);pen.fillStyle='#f4fbff';
+ const drag=Math.exp(-6*dt);
+ for(const f of flakes){
+  f.x=(f.x+w+dt*(f.vx+18*Math.sin(now*.001+f.r*5)))%w;
+  f.y=(f.y+h+dt*(f.vy+35+f.r*h/18))%h;
+  f.vx*=drag;f.vy*=drag;
+  pen.globalAlpha=.23+.15*f.r;pen.beginPath();pen.arc(f.x,f.y,f.r,0,tau);pen.fill();
+ }
+ const air=Math.exp(-3*dt);
+ burst=burst.filter(f=>{
+  f.life-=dt;if(f.life<=0)return false;
+  f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=air;f.vy=f.vy*air+940*dt;
+  pen.globalAlpha=Math.min(1,f.life*3);pen.beginPath();pen.arc(f.x,f.y,f.r,0,tau);pen.fill();return true;
+ });
+ if(!reduced.matches)frame=requestAnimationFrame(draw);
+}
+addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
 let ctx, previous;
 const hit=document.querySelector('#hit');
 const fingers=new Set();
 function strike(){
+ explode();
  if(!ctx){
   try { navigator.audioSession.type='playback' } catch {}
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
