@@ -20,6 +20,10 @@ main{position:relative}
 #reset.on{visibility:visible}
 #reset:active{color:#fff}
 @media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
+#score.flash b{animation:party 700ms ease-out 2;color:#ffd23f;text-shadow:0 2px 0 #81071388,0 0 44px #ffd23faa}
+@keyframes party{0%,100%{transform:scale(1) rotate(0)}20%{transform:scale(1.22) rotate(-4deg)}50%{transform:scale(1.1) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){#score.flash b{animation:none;color:#ffd23f}}
+
 </style>
 <canvas id=snow aria-hidden=true></canvas>
 <div id=score><small>Dings</small><b id=count>0</b></div>
@@ -29,13 +33,15 @@ main{position:relative}
 const sky=document.querySelector('#snow'), pen=sky.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const rand=Math.random, tau=Math.PI*2;
-let w,h,flakes,burst=[],last=0,frame;
+let w,h,flakes,burst=[],confetti=[],last=0,frame;
+const colors=['#ff392d','#ffd23f','#3ddc97','#4aa8ff','#ff7ae0','#ffffff'];
+const party=document.querySelector('#score');
 function resize(){
  w=sky.clientWidth;h=sky.clientHeight;
  const scale=Math.min(devicePixelRatio,2);
  sky.width=w*scale;sky.height=h*scale;pen.setTransform(scale,0,0,scale,0,0);
  flakes=Array.from({length:Math.min(900,Math.max(348,w*.75))},()=>({x:rand()*w,y:rand()*h,r:.8+2.5*rand()**2,vx:0,vy:0}));
- burst=[];cancelAnimationFrame(frame);draw(performance.now());
+ burst=[];confetti=[];cancelAnimationFrame(frame);draw(performance.now());
 }
 function explode(){
  if(reduced.matches)return;
@@ -47,6 +53,23 @@ function explode(){
  for(let i=0;i<420;i++){
   const a=rand()*tau, speed=(.45+rand()*2.9)*Math.max(w,h);
   burst.push({x:w/2,y:h/2,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-240,r:1+rand()*4,life:.45+rand()*.65});
+ }
+}
+function celebrate(){
+ if(reduced.matches){party.classList.add('flash');setTimeout(()=>party.classList.remove('flash'),700);return;}
+ party.classList.add('flash');setTimeout(()=>party.classList.remove('flash'),700);
+ confetti=confetti.slice(-1500);
+ const big=Math.max(w,h);
+ // two cannon blasts from the bottom corners, plus confetti raining from the whole top edge
+ for(let side=0;side<2;side++){
+  const x=side?w:0, y=h*.98;
+  for(let i=0;i<260;i++){
+   const a=(-Math.PI/2)+(side?-1:1)*(rand()*.9-.15), speed=(.5+rand()*1.5)*big;
+   confetti.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:3+rand()*5,w:6+rand()*8,h:9+rand()*10,a:rand()*tau,va:(rand()-.5)*14,life:2.4+rand()*2.2,c:colors[(rand()*colors.length)|0]});
+  }
+ }
+ for(let i=0;i<360;i++){
+  confetti.push({x:rand()*w,y:-20-rand()*h*.5,vx:(rand()-.5)*w*.5,vy:big*(.1+rand()*.5),r:0,w:6+rand()*8,h:9+rand()*10,a:rand()*tau,va:(rand()-.5)*12,life:2.6+rand()*2.4,c:colors[(rand()*colors.length)|0]});
  }
 }
 function draw(now){
@@ -65,6 +88,17 @@ function draw(now){
   f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=air;f.vy=f.vy*air+940*dt;
   pen.globalAlpha=Math.min(1,f.life*3);pen.beginPath();pen.arc(f.x,f.y,f.r,0,tau);pen.fill();return true;
  });
+ if(confetti.length){
+  const cAir=Math.exp(-1.4*dt);
+  confetti=confetti.filter(f=>{
+   f.life-=dt;if(f.life<=0)return false;
+   f.vy+=760*dt;f.vx*=cAir;f.vy*=cAir;
+   f.x+=f.vx*dt;f.y+=f.vy*dt;
+   f.a+=f.va*dt;
+   pen.save();pen.globalAlpha=Math.min(1,f.life*2);pen.translate(f.x,f.y);pen.rotate(f.a);
+   pen.fillStyle=f.c;pen.fillRect(-f.w/2,-f.h/2,f.w,f.h);pen.restore();return true;
+  });
+ }
  if(!reduced.matches)frame=requestAnimationFrame(draw);
 }
 addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
@@ -82,6 +116,7 @@ function bump(){
  countEl.textContent=count.toLocaleString();
  resetEl.classList.add('on');
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
+ if(count===100)celebrate();
 }
 resetEl.onclick=()=>{count=0;render()};
 const fingers=new Set();
