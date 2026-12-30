@@ -20,6 +20,10 @@ main{position:relative}
 #reset.on{visibility:visible}
 #reset:active{color:#fff}
 @media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
+.done span{filter:grayscale(.55) brightness(.72)}
+.done{box-shadow:0 0 0 5px #0e090a,0 7px 1px #ffffff20,0 0 40px #ffd23f44}
+.done small{color:#ffd23f}
+
 #score.flash b{animation:party 700ms ease-out 2;color:#ffd23f;text-shadow:0 2px 0 #81071388,0 0 44px #ffd23faa}
 @keyframes party{0%,100%{transform:scale(1) rotate(0)}20%{transform:scale(1.22) rotate(-4deg)}50%{transform:scale(1.1) rotate(4deg)}}
 @media(prefers-reduced-motion:reduce){#score.flash b{animation:none;color:#ffd23f}}
@@ -109,19 +113,21 @@ let count=0;
 function render(){
  countEl.textContent=count.toLocaleString();
  resetEl.classList.toggle('on',count>0);
+ hit.classList.toggle('done',count>=100);
 }
 render();
 function bump(){
+ if(count>=100)return false;
  count++;
- countEl.textContent=count.toLocaleString();
- resetEl.classList.add('on');
+ render();
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
  if(count===100)celebrate();
+ return true;
 }
 resetEl.onclick=()=>{count=0;render()};
 const fingers=new Set();
 function strike(){
- bump();
+ if(!bump())return;
  explode();
  if(!ctx){
   try { navigator.audioSession.type='playback' } catch {}
