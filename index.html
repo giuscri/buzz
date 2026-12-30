@@ -72,7 +72,6 @@ let ctx, previous;
 const hit=document.querySelector('#hit');
 const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
 let count=0;
-try{count=Math.max(0,parseInt(localStorage.getItem('dings'))||0)}catch{}
 function render(){
  countEl.textContent=count.toLocaleString();
  resetEl.classList.toggle('on',count>0);
@@ -80,12 +79,11 @@ function render(){
 render();
 function bump(){
  count++;
- try{localStorage.setItem('dings',count)}catch{}
  countEl.textContent=count.toLocaleString();
  resetEl.classList.add('on');
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
 }
-resetEl.onclick=()=>{count=0;try{localStorage.setItem('dings',0)}catch{};render()};
+resetEl.onclick=()=>{count=0;render()};
 const fingers=new Set();
 function strike(){
  bump();
