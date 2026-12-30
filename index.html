@@ -11,9 +11,20 @@ span{display:grid;place-items:center;background:radial-gradient(ellipse at 42% 1
 @media(prefers-reduced-motion:reduce){span{transition:none}}
 main{position:relative}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#score{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1;user-select:none;-webkit-user-select:none}
+#score b{font:1000 clamp(46px,13svh,92px) system-ui;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 2px 0 #81071388,0 0 26px #ff392d55;transform-origin:50% 60%}
+#score b.pop{animation:pop 150ms cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(1.32)}to{transform:scale(1)}}
+#score small{font:800 11px system-ui;letter-spacing:.28em;text-transform:uppercase;color:#ffffff7a}
+#reset{background:none;padding:6px 10px;font:700 11px system-ui;letter-spacing:.16em;text-transform:uppercase;color:#ffffff66;border-radius:99px;visibility:hidden}
+#reset.on{visibility:visible}
+#reset:active{color:#fff}
+@media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
 </style>
 <canvas id=snow aria-hidden=true></canvas>
+<div id=score><small>Dings</small><b id=count>0</b></div>
 <main><button id=hit><span>DING</span></button></main>
+<button id=reset>Reset</button>
 <script>
 const sky=document.querySelector('#snow'), pen=sky.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,8 +70,25 @@ function draw(now){
 addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
 let ctx, previous;
 const hit=document.querySelector('#hit');
+const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
+let count=0;
+try{count=Math.max(0,parseInt(localStorage.getItem('dings'))||0)}catch{}
+function render(){
+ countEl.textContent=count.toLocaleString();
+ resetEl.classList.toggle('on',count>0);
+}
+render();
+function bump(){
+ count++;
+ try{localStorage.setItem('dings',count)}catch{}
+ countEl.textContent=count.toLocaleString();
+ resetEl.classList.add('on');
+ countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
+}
+resetEl.onclick=()=>{count=0;try{localStorage.setItem('dings',0)}catch{};render()};
 const fingers=new Set();
 function strike(){
+ bump();
  explode();
  if(!ctx){
   try { navigator.audioSession.type='playback' } catch {}
