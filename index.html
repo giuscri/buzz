@@ -53,7 +53,7 @@ main{position:relative}
 </style>
 <canvas id=snow aria-hidden=true></canvas>
 <div id=score><b id=count>0</b></div>
-<main><button id=hit><span>DING</span></button></main>
+<main><button id=hit><span></span></button></main>
 <button id=reset>Reset</button>
 <script>
 const sky=document.querySelector('#snow'), pen=sky.getContext('2d');
@@ -149,7 +149,7 @@ function bump(){
  if(count%STEP===0)celebrate();
  return true;
 }
-resetEl.onclick=()=>{count=0;lastSound=0;hit.firstElementChild.textContent=SOUNDS[0][0];render()};
+resetEl.onclick=()=>{count=0;lastSound=0;render()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
@@ -333,7 +333,9 @@ function hoo(t, out) {
   }
 }
 
-const RANDOM_FROM = 50; // after 50 taps, random animal/object sound each time
+let RANDOM_FROM = 50; // after 50 taps, random animal/object sound each time
+// query override for testing: ?sounds=1 starts the random picker immediately
+{ const p = new URLSearchParams(location.search).get('sounds'); if (p !== null && !isNaN(+p)) RANDOM_FROM = +p; }
 let lastSound = 0;
 function playSound() {
   if (!ctx) return;
@@ -348,8 +350,7 @@ function playSound() {
     pick = pool[(Math.random() * pool.length) | 0];
   }
   lastSound = pick;
-  const [label, fn] = SOUNDS[pick];
-  hit.firstElementChild.textContent = label;
+  const [, fn] = SOUNDS[pick];
   fn(t, out);
 }
 </script></html>
