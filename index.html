@@ -178,7 +178,7 @@ hit.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repe
 hit.onkeyup=hit.onblur=()=>hit.classList.remove('pressed');
 // sounds are synthesized with Web Audio - no audio files. Family friendly!
 const SOUNDS = [
-  ['DING', ding],            // 0-99
+  ['DING', ding],            // first 49 taps
   ['MOO', moo],              // 100-199
   ['MEOW', meow],            // 200-299
   ['QUACK', quack],          // 300-399
@@ -187,7 +187,17 @@ const SOUNDS = [
   ['WHISTLE', whistle],      // 600-699
   ['HONK', honk],            // 700-799
   ['RIBBIT', ribbit],        // 800-899
-  ['TADA!', tada]            // 900-999
+  ['TADA!', tada],
+  ['WOOF', woof],
+  ['TWEET', tweet],
+  ['OINK', oink],
+  ['CLUCK', cluck],
+  ['DRUM', drum],
+  ['BUBBLE', bubble],
+  ['SIREN', siren],
+  ['ZAP', zap],
+  ['BRRING', bring],
+  ['HOO', hoo]
 ];
 
 function voice(t, out, type, freq, amp, dur, opts = {}) {
@@ -262,6 +272,58 @@ function tada(t, out) {
   voice(t, out, 'triangle', 659.25, .2, .9, { delay: .36 });
 }
 
+function woof(t, out) {
+  for (const d of [0, .26]) {
+    voice(t, out, 'sawtooth', 240, .55, .16, { delay: d, attack: .01, bend: [[150, .08], [110, .16]], filter: 'lowpass', cutoff: 900 });
+    voice(t, out, 'square', 120, .2, .14, { delay: d, attack: .01, filter: 'lowpass', cutoff: 700 });
+  }
+}
+function tweet(t, out) {
+  for (const d of [0, .16, .34]) {
+    voice(t, out, 'sine', 1900, .55, .12, { delay: d, attack: .01, bend: [[2500, .05], [1700, .12]] });
+  }
+}
+function oink(t, out) {
+  for (const d of [0, .22]) {
+    voice(t, out, 'sawtooth', 150, .55, .16, { delay: d, attack: .02, bend: [[210, .06], [140, .12], [180, .16]], filter: 'bandpass', cutoff: 600, q: 3 });
+  }
+}
+function cluck(t, out) {
+  for (const d of [0, .14, .26]) {
+    voice(t, out, 'square', 480, .45, .09, { delay: d, attack: .005, bend: [[300, .08]], filter: 'bandpass', cutoff: 1100, q: 4 });
+  }
+}
+function drum(t, out) {
+  voice(t, out, 'sine', 140, .9, .22, { attack: .002, bend: [[55, .2]] });
+  voice(t, out, 'triangle', 220, .35, .07, { attack: .002, bend: [[120, .06]] });
+}
+function bubble(t, out) {
+  for (const [d, f] of [[0, 300], [.12, 420], [.22, 560]]) {
+    voice(t, out, 'sine', f, .6, .12, { delay: d, attack: .005, bend: [[f * 1.9, .1]] });
+  }
+}
+function siren(t, out) {
+  for (const d of [0, .35]) {
+    voice(t, out, 'triangle', 600, .5, .35, { delay: d, attack: .03, bend: [[1100, .16], [600, .35]] });
+  }
+}
+function zap(t, out) {
+  voice(t, out, 'sawtooth', 1400, .45, .22, { attack: .002, bend: [[120, .2]], vibrato: [45, 300], filter: 'lowpass', cutoff: 2400 });
+  voice(t, out, 'square', 700, .2, .16, { attack: .002, bend: [[80, .15]] });
+}
+function bring(t, out) {
+  for (const d of [0, .22]) {
+    voice(t, out, 'square', 1050, .35, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
+    voice(t, out, 'square', 1280, .25, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
+  }
+}
+function hoo(t, out) {
+  for (const d of [0, .34]) {
+    voice(t, out, 'sine', 380, .6, .28, { delay: d, attack: .05, bend: [[330, .28]], vibrato: [5, 3] });
+  }
+}
+
+const RANDOM_FROM = 50; // after 50 taps, random animal/object sound each time
 let lastSound = 0;
 function playSound() {
   if (!ctx) return;
@@ -269,10 +331,9 @@ function playSound() {
   if(previous) previous.gain.setTargetAtTime(0,t,.006);
   previous=out;
   out.gain.value = 0.35; out.connect(ctx.destination);
-  const tier = Math.min(SOUNDS.length - 1, Math.floor(count / STEP));
-  let pick = tier;
-  if (tier > 0) {
-    // after 100: a random animal/object sound each time, never the same twice in a row
+  let pick = 0;
+  if (count >= RANDOM_FROM) {
+    // a random animal/object sound each time, never the same twice in a row
     const pool = SOUNDS.map((_, i) => i).filter(i => i > 0 && i !== lastSound);
     pick = pool[(Math.random() * pool.length) | 0];
   }
