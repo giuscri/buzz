@@ -19,6 +19,9 @@ main{position:relative}
 #reset{background:none;padding:6px 10px;font:700 11px system-ui;letter-spacing:.16em;text-transform:uppercase;color:#ffffff66;border-radius:99px;visibility:hidden}
 #reset.on{visibility:visible}
 #reset:active{color:#fff}
+#watch{position:fixed;top:0;left:0;right:0;display:flex;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 0 0;pointer-events:none;user-select:none;-webkit-user-select:none;font:800 clamp(20px,4.6svh,32px) ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#ffffff66;transition:color 220ms ease}
+#watch.run{color:#ffffffcc}
+#watch.done{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
 .done span{filter:brightness(.82) saturate(.9)}
 .done{box-shadow:0 0 0 5px #0e090a,0 7px 1px #ffffff20,0 0 46px color-mix(in srgb,var(--mid) 70%,transparent)}
@@ -72,6 +75,7 @@ main{position:relative}
 [data-tier="19"] #score{--hi:#ffc2d1;--mid:#f43f5e}
 </style>
 <canvas id=snow aria-hidden=true></canvas>
+<div id=watch aria-label="Stopwatch">0:00.00</div>
 <div id=score><b id=count>0</b></div>
 <main><button id=hit><span></span></button></main>
 <button id=reset>Reset</button>
@@ -153,23 +157,62 @@ const hit=document.querySelector('#hit');
 const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
 const GOAL=1000,STEP=50,LAST=GOAL/STEP-1;
 let count=0;
+// stopwatch: runs from the first tap until the counter reaches GOAL
+const watchEl=document.querySelector('#watch');
+let watchStart=0,watchElapsed=0,watchRaf=0,watchRunning=false;
+function fmtWatch(ms){
+ const m=Math.floor(ms/60000), s=Math.floor(ms%60000/1000), cs=Math.floor(ms%1000/10);
+ return `${m}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+}
+function paintWatch(){
+ watchEl.textContent=fmtWatch(watchRunning?watchElapsed+performance.now()-watchStart:watchElapsed);
+}
+function tickWatch(){
+ if(!watchRunning)return;
+ paintWatch();
+ watchRaf=requestAnimationFrame(tickWatch);
+}
+function startWatch(){
+ if(watchRunning)return;
+ watchRunning=true;watchStart=performance.now();
+ watchEl.classList.add('run');
+ tickWatch();
+}
+function stopWatch(){
+ if(!watchRunning)return;
+ watchElapsed+=performance.now()-watchStart;
+ watchRunning=false;cancelAnimationFrame(watchRaf);
+ watchEl.classList.remove('run');
+ paintWatch();
+}
+function resetWatch(){
+ watchRunning=false;cancelAnimationFrame(watchRaf);
+ watchElapsed=0;watchEl.classList.remove('run','done');
+ paintWatch();
+}
+// keep the time accurate if the tab is backgrounded mid-run
+addEventListener('visibilitychange',()=>{ if(watchRunning&&!document.hidden){cancelAnimationFrame(watchRaf);tickWatch();} });
+resetWatch();
 function render(){
  countEl.textContent=count.toLocaleString();
  resetEl.classList.toggle('on',count>0);
  const tier=Math.min(LAST,Math.floor(count/STEP));
  document.documentElement.dataset.tier=tier;
  hit.classList.toggle('done',count>=GOAL);
+ watchEl.classList.toggle('done',count>=GOAL);
 }
 render();
 function bump(){
  if(count>=GOAL)return false;
  count++;
+ if(count===1) startWatch();
  render();
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
  if(count%STEP===0)celebrate();
+ if(count>=GOAL) stopWatch();
  return true;
 }
-resetEl.onclick=()=>{count=0;lastSound=0;setIndex=0;render()};
+resetEl.onclick=()=>{count=0;lastSound=0;setIndex=0;render();resetWatch()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
