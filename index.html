@@ -323,9 +323,9 @@ function bigHonk(t, out) {
   }
 }
 function fart(t, out) {
-  // silly raspberry: low sawtooth with flapping pitch + low-pass, totally family friendly
-  voice(t, out, 'sawtooth', 110, 1.0, .45, { attack: .01, bend: [[70, .18], [95, .3], [55, .45]], vibrato: [32, 26], filter: 'lowpass', cutoff: 420, q: 3 });
-  voice(t, out, 'square', 60, .5, .4, { attack: .02, bend: [[45, .4]], vibrato: [22, 14], filter: 'lowpass', cutoff: 300 });
+  // silly raspberry: buzzy mid-range sawtooth with flapping pitch (kept above ~180Hz so phone speakers can play it)
+  voice(t, out, 'sawtooth', 230, 1.0, .45, { attack: .01, bend: [[150, .16], [200, .28], [120, .45]], vibrato: [30, 40], filter: 'lowpass', cutoff: 1100, q: 4 });
+  voice(t, out, 'square', 180, .55, .4, { attack: .02, bend: [[130, .16], [170, .3], [110, .4]], vibrato: [26, 22], filter: 'bandpass', cutoff: 700, q: 3 });
 }
 function ribbit(t, out) {
   for (const d of [0, .28]) {
