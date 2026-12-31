@@ -244,7 +244,9 @@ const SOUNDS = [
   ['SIREN', siren],
   ['ZAP', zap],
   ['BRRING', bring],
-  ['HOO', hoo]
+  ['HOO', hoo],
+  ['FART', fart],
+  ['HONK HONK', bigHonk]
 ];
 
 function voice(t, out, type, freq, amp, dur, opts = {}) {
@@ -303,9 +305,21 @@ function whistle(t, out) {
 }
 function honk(t, out) {
   for (const d of [0, .22]) {
-    voice(t, out, 'square', 330, .38, .16, { delay: d, attack: .01, filter: 'lowpass', cutoff: 1400 });
-    voice(t, out, 'sawtooth', 415, .3, .16, { delay: d, attack: .01, filter: 'lowpass', cutoff: 1400 });
+    voice(t, out, 'square', 330, .9, .16, { delay: d, attack: .01, filter: 'lowpass', cutoff: 1400 });
+    voice(t, out, 'sawtooth', 415, .75, .16, { delay: d, attack: .01, filter: 'lowpass', cutoff: 1400 });
   }
+}
+function bigHonk(t, out) {
+  for (const d of [0, .16, .32]) {
+    voice(t, out, 'square', 220, 1.0, .13, { delay: d, attack: .008, filter: 'lowpass', cutoff: 1100 });
+    voice(t, out, 'sawtooth', 277, .8, .13, { delay: d, attack: .008, filter: 'lowpass', cutoff: 1100 });
+    voice(t, out, 'square', 330, .5, .13, { delay: d, attack: .008, filter: 'lowpass', cutoff: 1800 });
+  }
+}
+function fart(t, out) {
+  // silly raspberry: low sawtooth with flapping pitch + low-pass, totally family friendly
+  voice(t, out, 'sawtooth', 110, 1.0, .45, { attack: .01, bend: [[70, .18], [95, .3], [55, .45]], vibrato: [32, 26], filter: 'lowpass', cutoff: 420, q: 3 });
+  voice(t, out, 'square', 60, .5, .4, { attack: .02, bend: [[45, .4]], vibrato: [22, 14], filter: 'lowpass', cutoff: 300 });
 }
 function ribbit(t, out) {
   for (const d of [0, .28]) {
@@ -383,7 +397,7 @@ function playSound() {
   let pick = 0;
   if (count >= RANDOM_FROM) {
     // a random animal/object sound each time, never the same twice in a row
-    const pool = SOUNDS.map((_, i) => i).filter(i => i > 0 && i !== lastSound);
+    const pool = SOUNDS.map((_, i) => i).filter(i => i !== lastSound);
     pick = pool[(Math.random() * pool.length) | 0];
   }
   lastSound = pick;
