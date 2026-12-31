@@ -248,11 +248,11 @@ function moo(t, out) {
   voice(t, out, 'triangle', 82, .25, .7, { attack: .15, bend: [[60, .7]] });
 }
 function meow(t, out) {
-  voice(t, out, 'triangle', 520, .6, .55, { attack: .06, bend: [[900, .18], [700, .35], [420, .55]], vibrato: [7, 12], filter: 'bandpass', cutoff: 1600, q: 2 });
+  voice(t, out, 'sawtooth', 520, .9, .55, { attack: .06, bend: [[900, .18], [700, .35], [420, .55]], vibrato: [7, 12], filter: 'bandpass', cutoff: 1600, q: 2 });
 }
 function quack(t, out) {
-  voice(t, out, 'sawtooth', 320, .55, .18, { attack: .015, bend: [[240, .12], [200, .18]], filter: 'bandpass', cutoff: 900, q: 3 });
-  voice(t, out, 'sawtooth', 310, .5, .16, { delay: .22, attack: .015, bend: [[230, .1]], filter: 'bandpass', cutoff: 900, q: 3 });
+  voice(t, out, 'sawtooth', 320, 1.1, .18, { attack: .015, bend: [[240, .12], [200, .18]], filter: 'bandpass', cutoff: 900, q: 3 });
+  voice(t, out, 'sawtooth', 310, 1.0, .16, { delay: .22, attack: .015, bend: [[230, .1]], filter: 'bandpass', cutoff: 900, q: 3 });
 }
 function boing(t, out) {
   voice(t, out, 'sine', 160, .7, .7, { attack: .005, bend: [[90, .2], [420, .35], [260, .5], [380, .62], [300, .7]], vibrato: [14, 18] });
@@ -272,7 +272,7 @@ function honk(t, out) {
 }
 function ribbit(t, out) {
   for (const d of [0, .28]) {
-    voice(t, out, 'sawtooth', 190, .55, .22, { delay: d, attack: .02, bend: [[140, .1], [210, .2]], vibrato: [28, 30], filter: 'bandpass', cutoff: 700, q: 4 });
+    voice(t, out, 'sawtooth', 190, 1.2, .22, { delay: d, attack: .02, bend: [[140, .1], [210, .2]], vibrato: [28, 30], filter: 'bandpass', cutoff: 700, q: 4 });
   }
 }
 function tada(t, out) {
@@ -295,12 +295,12 @@ function tweet(t, out) {
 }
 function oink(t, out) {
   for (const d of [0, .22]) {
-    voice(t, out, 'sawtooth', 150, .55, .16, { delay: d, attack: .02, bend: [[210, .06], [140, .12], [180, .16]], filter: 'bandpass', cutoff: 600, q: 3 });
+    voice(t, out, 'sawtooth', 150, 1.1, .16, { delay: d, attack: .02, bend: [[210, .06], [140, .12], [180, .16]], filter: 'bandpass', cutoff: 600, q: 3 });
   }
 }
 function cluck(t, out) {
   for (const d of [0, .14, .26]) {
-    voice(t, out, 'square', 480, .45, .09, { delay: d, attack: .005, bend: [[300, .08]], filter: 'bandpass', cutoff: 1100, q: 4 });
+    voice(t, out, 'square', 480, 1.0, .09, { delay: d, attack: .005, bend: [[300, .08]], filter: 'bandpass', cutoff: 1100, q: 4 });
   }
 }
 function drum(t, out) {
@@ -323,8 +323,8 @@ function zap(t, out) {
 }
 function bring(t, out) {
   for (const d of [0, .22]) {
-    voice(t, out, 'square', 1050, .35, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
-    voice(t, out, 'square', 1280, .25, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
+    voice(t, out, 'square', 1050, .7, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
+    voice(t, out, 'square', 1280, .5, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
   }
 }
 function hoo(t, out) {
