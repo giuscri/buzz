@@ -148,7 +148,7 @@ function draw(now){
  if(!reduced.matches)frame=requestAnimationFrame(draw);
 }
 addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
-let ctx, previous;
+let ctx, previous, master;
 const hit=document.querySelector('#hit');
 const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
 const GOAL=1000,STEP=50,LAST=GOAL/STEP-1;
@@ -181,6 +181,11 @@ function strike(){
 function makeCtx(){
  try { navigator.audioSession.type='playback' } catch {} // ignore the silent switch on iOS
  try { ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); } catch { ctx=null; }
+ if(ctx && !master){ // one master bus so overlapping taps don't clip
+  master=ctx.createGain(); master.gain.value=0.9;
+  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-12; comp.ratio.value=6; comp.attack.value=0.003; comp.release.value=0.12;
+  master.connect(comp).connect(ctx.destination);
+ }
  return ctx;
 }
 function ensureAudio(){
@@ -372,9 +377,9 @@ let lastSound = 0;
 function playSound() {
   if (!ctx) return;
   const t = ctx.currentTime, out = ctx.createGain();
-  if(previous){ previous.gain.setTargetAtTime(0,t,.006); setTimeout(()=>{try{previous.disconnect()}catch{}},120); }
+  if(previous){ const old=previous; old.gain.setTargetAtTime(0,t,.03); setTimeout(()=>{try{old.disconnect()}catch{}},400); }
   previous=out;
-  out.gain.value = 0.35; out.connect(ctx.destination);
+  out.gain.value = 0.35; out.connect(master || ctx.destination);
   let pick = 0;
   if (count >= RANDOM_FROM) {
     // a random animal/object sound each time, never the same twice in a row
