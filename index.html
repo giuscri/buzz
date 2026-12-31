@@ -50,6 +50,26 @@ main{position:relative}
 [data-tier="8"] #score{--hi:#ffb0dd;--mid:#ec4899}
 [data-tier="9"] #hit,.tier-9{--hi:#fff4c2;--mid:#ffd700;--lo:#e0a500;--deep:#9c6f00}
 [data-tier="9"] #score{--hi:#fff4c2;--mid:#ffd700}
+[data-tier="10"] #hit,.tier-10{--hi:#ffb3b3;--mid:#ef4444;--lo:#b91c1c;--deep:#7f1d1d}
+[data-tier="10"] #score{--hi:#ffb3b3;--mid:#ef4444}
+[data-tier="11"] #hit,.tier-11{--hi:#ffd0a6;--mid:#f97316;--lo:#c2410c;--deep:#7c2d12}
+[data-tier="11"] #score{--hi:#ffd0a6;--mid:#f97316}
+[data-tier="12"] #hit,.tier-12{--hi:#ffe1a8;--mid:#eab308;--lo:#a16207;--deep:#713f12}
+[data-tier="12"] #score{--hi:#ffe1a8;--mid:#eab308}
+[data-tier="13"] #hit,.tier-13{--hi:#d4f7a6;--mid:#84cc16;--lo:#4d7c0f;--deep:#365314}
+[data-tier="13"] #score{--hi:#d4f7a6;--mid:#84cc16}
+[data-tier="14"] #hit,.tier-14{--hi:#a9f2c4;--mid:#10b981;--lo:#047857;--deep:#064e3b}
+[data-tier="14"] #score{--hi:#a9f2c4;--mid:#10b981}
+[data-tier="15"] #hit,.tier-15{--hi:#a5e6f0;--mid:#06b6d4;--lo:#0e7490;--deep:#164e63}
+[data-tier="15"] #score{--hi:#a5e6f0;--mid:#06b6d4}
+[data-tier="16"] #hit,.tier-16{--hi:#adc8ff;--mid:#2563eb;--lo:#1e40af;--deep:#1e3a8a}
+[data-tier="16"] #score{--hi:#adc8ff;--mid:#2563eb}
+[data-tier="17"] #hit,.tier-17{--hi:#c7c4ff;--mid:#7c3aed;--lo:#5b21b6;--deep:#4c1d95}
+[data-tier="17"] #score{--hi:#c7c4ff;--mid:#7c3aed}
+[data-tier="18"] #hit,.tier-18{--hi:#f0b8e8;--mid:#d946ef;--lo:#a21caf;--deep:#701a75}
+[data-tier="18"] #score{--hi:#f0b8e8;--mid:#d946ef}
+[data-tier="19"] #hit,.tier-19{--hi:#ffc2d1;--mid:#f43f5e;--lo:#be123c;--deep:#881337}
+[data-tier="19"] #score{--hi:#ffc2d1;--mid:#f43f5e}
 </style>
 <canvas id=snow aria-hidden=true></canvas>
 <div id=score><b id=count>0</b></div>
@@ -131,7 +151,7 @@ addEventListener('resize',resize);reduced.addEventListener('change',resize);resi
 let ctx, previous;
 const hit=document.querySelector('#hit');
 const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
-const GOAL=1000,STEP=100,LAST=GOAL/STEP-1;
+const GOAL=1000,STEP=50,LAST=GOAL/STEP-1;
 let count=0;
 function render(){
  countEl.textContent=count.toLocaleString();
