@@ -390,15 +390,12 @@ function hoo(t, out) {
   }
 }
 
-let RANDOM_FROM = 50; // after 50 taps, random animal/object sound each time
-// query override for testing: ?sounds=1 starts the random picker immediately
-{ const p = new URLSearchParams(location.search).get('sounds'); if (p !== null && !isNaN(+p)) RANDOM_FROM = +p; }
-// after the first 50 taps a new random sound is drawn for each 50-tap set and
-// kept for the whole set: taps 1-50 DING, 51-100 one pick, 101-150 another, ...
-let lastSound = 0, setSound = 0, setIndex = 0;
+// the very first tap is always DING; after that each 50-tap set (2-51, 52-101, ...)
+// gets one random sound and keeps it for the whole set
+let lastSound = 0, setSound = 0, setIndex = -1;
 function soundFor(count) {
-  if (count < RANDOM_FROM) { setIndex = 0; lastSound = 0; return 0; }
-  const idx = Math.floor((count - RANDOM_FROM) / 50);
+  if (count <= 1) { setIndex = -1; lastSound = 0; return 0; }
+  const idx = Math.floor((count - 2) / 50);
   if (idx !== setIndex) {
     setIndex = idx;
     const pool = SOUNDS.map((_, i) => i).filter(i => i !== lastSound);
