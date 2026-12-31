@@ -208,21 +208,27 @@ for(const ev of ['touchstart','pointerdown','keydown']) addEventListener(ev,()=>
 // some browsers suspend audio when the tab is hidden; wake it back up on return or focus
 addEventListener('visibilitychange',()=>{ if(!document.hidden && ctx && ctx.state==='suspended') ctx.resume() });
 addEventListener('focus',()=>{ if(ctx && ctx.state==='suspended') ctx.resume() });
-hit.onpointerdown=e=>{
- if(e.button!==0)return;
+// any mouse/pointer tap anywhere on the page (except the Reset link) counts as a tap
+addEventListener('pointerdown',e=>{
+ if(e.button!==0 && e.pointerType==='mouse')return;
+ if(e.target.closest && e.target.closest('#reset'))return;
  fingers.add(e.pointerId);
- hit.setPointerCapture(e.pointerId);
  hit.classList.add('pressed');
  strike();
-};
-hit.onpointerup=hit.onpointercancel=hit.onlostpointercapture=e=>{
- fingers.delete(e.pointerId);
- if(!fingers.size)hit.classList.remove('pressed');
- if(e.type==='pointerup' && ctx && ctx.state!=='running') ctx.resume();
-};
-hit.onclick=e=>{if(!e.detail)strike()};
-hit.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat){hit.classList.add('pressed');strike()}}};
-hit.onkeyup=hit.onblur=()=>hit.classList.remove('pressed');
+});
+addEventListener('pointerup',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
+addEventListener('pointercancel',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
+addEventListener('blur',()=>{ fingers.clear(); hit.classList.remove('pressed'); });
+hit.addEventListener('click',e=>{e.preventDefault()});
+// any key is a tap too
+addEventListener('keydown',e=>{
+ if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.target.closest && e.target.closest('#reset'))return;
+ e.preventDefault();
+ hit.classList.add('pressed');
+ strike();
+});
+addEventListener('keyup',()=>hit.classList.remove('pressed'));
 // sounds are synthesized with Web Audio - no audio files. Family friendly!
 const SOUNDS = [
   ['DING', ding],            // first 49 taps
