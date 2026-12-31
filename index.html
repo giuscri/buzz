@@ -169,7 +169,7 @@ function bump(){
  if(count%STEP===0)celebrate();
  return true;
 }
-resetEl.onclick=()=>{count=0;lastSound=0;render()};
+resetEl.onclick=()=>{count=0;lastSound=0;setIndex=0;render()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
@@ -393,21 +393,26 @@ function hoo(t, out) {
 let RANDOM_FROM = 50; // after 50 taps, random animal/object sound each time
 // query override for testing: ?sounds=1 starts the random picker immediately
 { const p = new URLSearchParams(location.search).get('sounds'); if (p !== null && !isNaN(+p)) RANDOM_FROM = +p; }
-let lastSound = 0;
+// after the first 50 taps a new random sound is drawn for each 50-tap set and
+// kept for the whole set: taps 1-50 DING, 51-100 one pick, 101-150 another, ...
+let lastSound = 0, setSound = 0, setIndex = 0;
+function soundFor(count) {
+  if (count < RANDOM_FROM) { setIndex = 0; lastSound = 0; return 0; }
+  const idx = Math.floor((count - RANDOM_FROM) / 50);
+  if (idx !== setIndex) {
+    setIndex = idx;
+    const pool = SOUNDS.map((_, i) => i).filter(i => i !== lastSound);
+    setSound = lastSound = pool[(Math.random() * pool.length) | 0];
+  }
+  return setSound;
+}
 function playSound() {
   if (!ctx) return;
   const t = ctx.currentTime, out = ctx.createGain();
   if(previous){ const old=previous; old.gain.setTargetAtTime(0,t,.03); setTimeout(()=>{try{old.disconnect()}catch{}},400); }
   previous=out;
   out.gain.value = 0.35; out.connect(master || ctx.destination);
-  let pick = 0;
-  if (count >= RANDOM_FROM) {
-    // a random animal/object sound each time, never the same twice in a row
-    const pool = SOUNDS.map((_, i) => i).filter(i => i !== lastSound);
-    pick = pool[(Math.random() * pool.length) | 0];
-  }
-  lastSound = pick;
-  const [, fn] = SOUNDS[pick];
+  const [, fn] = SOUNDS[soundFor(count)];
   fn(t, out);
 }
 </script></html>
