@@ -390,12 +390,12 @@ function hoo(t, out) {
   }
 }
 
-// the very first tap is always DING; after that each 50-tap set (2-51, 52-101, ...)
+// taps 1-50 are always DING; after that each 50-tap set (51-100, 101-150, ...)
 // gets one random sound and keeps it for the whole set
 let lastSound = 0, setSound = 0, setIndex = -1;
 function soundFor(count) {
-  if (count <= 1) { setIndex = -1; lastSound = 0; return 0; }
-  const idx = Math.floor((count - 2) / 50);
+  if (count <= 50) { setIndex = -1; lastSound = 0; return 0; }
+  const idx = Math.floor((count - 51) / 50);
   if (idx !== setIndex) {
     setIndex = idx;
     const pool = SOUNDS.map((_, i) => i).filter(i => i !== lastSound);
