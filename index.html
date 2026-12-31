@@ -154,13 +154,23 @@ const fingers=new Set();
 function strike(){
  if(!bump())return;
  explode();
+ ensureAudio();
+}
+// after reopening the browser the audio context starts suspended and resume() is async:
+// wait until it's actually running, otherwise sounds get scheduled at t=0 and swallowed
+function ensureAudio(){
  if(!ctx){
   try { navigator.audioSession.type='playback' } catch {}
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
  }
- if(ctx.state!=='running') ctx.resume();
- playSound();
+ if(ctx.state==='running'){ playSound(); return; }
+ const p=ctx.resume();
+ if(p&&p.then) p.then(()=>{ if(ctx.state==='running') playSound() },()=>{});
+ else playSound();
 }
+// some browsers suspend audio when the tab is hidden; wake it back up on return or focus
+addEventListener('visibilitychange',()=>{ if(!document.hidden && ctx && ctx.state==='suspended') ctx.resume() });
+addEventListener('focus',()=>{ if(ctx && ctx.state==='suspended') ctx.resume() });
 hit.onpointerdown=e=>{
  if(e.button!==0)return;
  fingers.add(e.pointerId);
@@ -328,7 +338,7 @@ let lastSound = 0;
 function playSound() {
   if (!ctx) return;
   const t = ctx.currentTime, out = ctx.createGain();
-  if(previous) previous.gain.setTargetAtTime(0,t,.006);
+  if(previous){ previous.gain.setTargetAtTime(0,t,.006); setTimeout(()=>{try{previous.disconnect()}catch{}},120); }
   previous=out;
   out.gain.value = 0.35; out.connect(ctx.destination);
   let pick = 0;
