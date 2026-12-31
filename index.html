@@ -158,16 +158,28 @@ function strike(){
 }
 // after reopening the browser the audio context starts suspended and resume() is async:
 // wait until it's actually running, otherwise sounds get scheduled at t=0 and swallowed
-function ensureAudio(){
- if(!ctx){
-  try { navigator.audioSession.type='playback' } catch {}
-  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
- }
- if(ctx.state==='running'){ playSound(); return; }
- const p=ctx.resume();
- if(p&&p.then) p.then(()=>{ if(ctx.state==='running') playSound() },()=>{});
- else playSound();
+function makeCtx(){
+ try { navigator.audioSession.type='playback' } catch {} // ignore the silent switch on iOS
+ try { ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); } catch { ctx=null; }
+ return ctx;
 }
+function ensureAudio(){
+ // Safari comes back from a closed/backgrounded tab with the context
+ // 'interrupted' or 'closed'; it will never make sound again, so start a fresh one
+ if(!ctx || ctx.state==='closed' || ctx.state==='interrupted') makeCtx();
+ if(!ctx) return;
+ const play=()=>{ if(ctx && ctx.state==='running') playSound(); };
+ if(ctx.state==='running'){ play(); return; }
+ // resume() must happen inside the tap gesture; wait for it before playing
+ let p; try { p=ctx.resume(); } catch {}
+ if(p&&p.then) p.then(play,()=>{});
+ else play();
+}
+// unlock/resume audio as early as possible in the tap gesture, without making a sound
+for(const ev of ['touchstart','pointerdown','keydown']) addEventListener(ev,()=>{
+ if(!ctx || ctx.state==='closed' || ctx.state==='interrupted') makeCtx();
+ if(ctx && ctx.state!=='running'){ try { ctx.resume(); } catch {} }
+},{passive:true,capture:true});
 // some browsers suspend audio when the tab is hidden; wake it back up on return or focus
 addEventListener('visibilitychange',()=>{ if(!document.hidden && ctx && ctx.state==='suspended') ctx.resume() });
 addEventListener('focus',()=>{ if(ctx && ctx.state==='suspended') ctx.resume() });
