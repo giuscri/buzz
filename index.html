@@ -110,19 +110,33 @@ function resize(){
  w=sky.clientWidth;h=sky.clientHeight;
  const scale=Math.min(devicePixelRatio,2);
  sky.width=w*scale;sky.height=h*scale;pen.setTransform(scale,0,0,scale,0,0);
- flakes=Array.from({length:Math.min(900,Math.max(348,w*.75))},()=>({x:rand()*w,y:rand()*h,r:.8+2.5*rand()**2,vx:0,vy:0}));
+ flakes=Array.from({length:Math.min(900,Math.max(348,w*.75))},()=>({x:rand()*w,y:rand()*h,r:.8+2.5*rand()**2}));
  burst=[];confetti=[];cancelAnimationFrame(frame);draw(performance.now());
+}
+const sheet=new Image(),minis=new Map();
+sheet.src='stickers-v1.webp';
+function miniSticker(name){
+ if(minis.has(name))return minis.get(name);
+ const index=Object.keys(calls).indexOf(name);
+ const tile=document.createElement('canvas');
+ tile.width=tile.height=115;
+ const g=tile.getContext('2d');
+ g.scale(.25,.25);
+ g.fillStyle='white';
+ g.fill(new Path2D(dies[index]));
+ g.drawImage(sheet,index%4*400,Math.floor(index/4)*400,400,400,30,30,400,400);
+ minis.set(name,tile);
+ return tile;
 }
 function explode(){
  if(reduced.matches)return;
- for(const f of flakes){
-  const a=Math.atan2(f.y-h/2,f.x-w/2), speed=350+rand()*900;
-  f.vx=Math.cos(a)*speed;f.vy=Math.sin(a)*speed;
- }
- burst=burst.slice(-840);
- for(let i=0;i<420;i++){
-  const a=rand()*tau, speed=(.45+rand()*2.9)*Math.max(w,h);
-  burst.push({x:w/2,y:h/2,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-240,r:1+rand()*4,life:.45+rand()*.65});
+ const box=hit.getBoundingClientRect(),name=current;
+ burst=burst.slice(-96);
+ for(let i=0;i<24;i++){
+  const a=(i+rand())*tau/24,speed=(.65+rand()*1.25)*Math.max(w,h);
+  const dx=Math.cos(a),dy=Math.sin(a);
+  burst.push({name,x:box.left+box.width*(.5+.32*dx),y:box.top+box.height*(.5+.32*dy),
+   vx:dx*speed,vy:dy*speed-180,size:20+rand()*22,angle:rand()-.5,spin:rand()*7-3.5,life:.65+rand()*.45});
  }
 }
 function celebrate(){
@@ -171,18 +185,23 @@ function draw(now){
  if(document.documentElement.dataset.closed==='1')return;
  const dt=Math.min(.04,(now-last)/1000);last=now;
  pen.clearRect(0,0,w,h);pen.fillStyle='#f4fbff';
- const drag=Math.exp(-6*dt);
  for(const f of flakes){
-  f.x=(f.x+w+dt*(f.vx+18*Math.sin(now*.001+f.r*5)))%w;
-  f.y=(f.y+h+dt*(f.vy+35+f.r*h/18))%h;
-  f.vx*=drag;f.vy*=drag;
+  f.x=(f.x+w+dt*18*Math.sin(now*.001+f.r*5))%w;
+  f.y=(f.y+h+dt*(35+f.r*h/18))%h;
   pen.globalAlpha=.23+.15*f.r;pen.beginPath();pen.arc(f.x,f.y,f.r,0,tau);pen.fill();
  }
  const air=Math.exp(-3*dt);
  burst=burst.filter(f=>{
   f.life-=dt;if(f.life<=0)return false;
   f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=air;f.vy=f.vy*air+940*dt;
-  pen.globalAlpha=Math.min(1,f.life*3);pen.beginPath();pen.arc(f.x,f.y,f.r,0,tau);pen.fill();return true;
+  if(sheet.naturalWidth){
+   f.angle+=f.spin*dt;
+   pen.save();pen.translate(f.x,f.y);pen.rotate(f.angle);
+   pen.globalAlpha=Math.min(1,f.life*4);
+   pen.drawImage(miniSticker(f.name),-f.size/2,-f.size/2,f.size,f.size);
+   pen.restore();
+  }
+  return true;
  });
  if(confetti.length){
   const cAir=Math.exp(-1.4*dt);
