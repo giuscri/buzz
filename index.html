@@ -372,7 +372,7 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 addEventListener('contextmenu',e=>e.preventDefault());
 function pressBuzzer(e){
  if(e.pointerType==='mouse'){
-  if(e.button!==2)return;
+  if((e.button!==0 && e.button!==2) || resetEl.contains(e.target))return;
  }else if(e.button!==0 || !hit.contains(e.target))return;
  fingers.add(e.pointerId);
  hit.classList.add('pressed');
@@ -381,7 +381,7 @@ function pressBuzzer(e){
 addEventListener('pointerdown',pressBuzzer);
 // A second mouse button pressed while the first is held emits pointermove.
 addEventListener('pointermove',e=>{
- if(e.pointerType==='mouse' && e.button===2 && (e.buttons&2))pressBuzzer(e);
+ if(e.pointerType==='mouse' && ((e.button===0 && (e.buttons&1)) || (e.button===2 && (e.buttons&2))))pressBuzzer(e);
 });
 addEventListener('pointerup',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
 addEventListener('pointercancel',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
