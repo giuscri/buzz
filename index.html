@@ -23,6 +23,9 @@ main{position:relative}
 #watch.run{color:#ffffffcc}
 #watch.done{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
+#hit i{position:absolute;inset:15%;background:url(sounds.webp) 0 0/400% 500% no-repeat;filter:drop-shadow(0 5px 3px #42082255);transform:translateY(-1%) scaleY(.97)}
+#hit.pressed i{filter:drop-shadow(0 2px 1px #42082255)}
+#hit.done i{display:none}
 #hit.done span{background:radial-gradient(ellipse at 42% 16%,#fff5b4,#ffc635 55%,#c06a00)}
 #hit.done span::after{content:"🏆";font-size:min(34vw,23svh,175px)}
 .done{box-shadow:0 0 0 5px #0e090a,0 7px 1px #ffffff20,0 0 46px color-mix(in srgb,var(--mid) 70%,transparent)}
@@ -78,7 +81,7 @@ main{position:relative}
 <canvas id=snow aria-hidden=true></canvas>
 <div id=watch aria-label="Stopwatch">0:00.00</div>
 <div id=score><b id=count>0</b></div>
-<main><button id=hit><span></span></button></main>
+<main><button id=hit aria-label="Buzz: ding"><span><i aria-hidden="true"></i></span></button></main>
 <button id=reset>Reset</button>
 <script>
 const sky=document.querySelector('#snow'), pen=sky.getContext('2d');
@@ -242,12 +245,14 @@ function bump(){
  }
  return true;
 }
-resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];render();resetWatch()};
+resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound("ding");render();resetWatch()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
  explode();
- ensureAudio();
+ const sound=soundFor(count);
+ showSound(sound);
+ ensureAudio(sound);
 }
 // A restored tab can have a running but silent audio device. Rebuild on the next tap.
 function retireAudio(){
@@ -271,7 +276,7 @@ function wake(){
 // Touch browsers may only grant playback on release.
 for(const event of ['touchend','pointerup','click','focus','pageshow'])
  addEventListener(event,()=>{if(pending)wake()},{passive:true});
-function ensureAudio(){
+function ensureAudio(sound){
  if(ctx && (['closed','interrupted'].includes(ctx.state) || (pending && performance.now()-pending.time>600)))retireAudio();
  if(!ctx){
   try{navigator.audioSession.type='playback'}catch{}
@@ -281,7 +286,7 @@ function ensureAudio(){
   master.attack.value=.002;master.release.value=.09;
   master.connect(ctx.destination);
  }
- pending={sound:soundFor(count),time:performance.now()};
+ pending={sound,time:performance.now()};
  wake();
 }
 // any mouse/pointer tap anywhere on the page (except the Reset link) counts as a tap
@@ -337,6 +342,12 @@ function soundFor(n){
   else current=bag.splice(Math.floor(rand()*bag.length),1)[0];
  }
  return current;
+}
+// The four-column artwork follows calls in row-major order.
+function showSound(name){
+ const index=Object.keys(calls).indexOf(name);
+ hit.querySelector('i').style.backgroundPosition=`${index%4*100/3}% ${Math.floor(index/4)*25}%`;
+ hit.setAttribute('aria-label',count===GOAL?'Finished':`Buzz: ${name}`);
 }
 const clips=new Map();
 function clip(name){
