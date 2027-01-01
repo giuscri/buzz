@@ -369,17 +369,19 @@ function ensureAudio(sound){
 for(const type of ['gesturestart','gesturechange','dblclick','selectstart'])
  addEventListener(type,e=>e.preventDefault(),{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
-hit.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('contextmenu',e=>e.preventDefault());
 function pressBuzzer(e){
- if(e.button!==0 && !(e.pointerType==='mouse' && e.button===2))return;
+ if(e.pointerType==='mouse'){
+  if(e.button!==2)return;
+ }else if(e.button!==0 || !hit.contains(e.target))return;
  fingers.add(e.pointerId);
  hit.classList.add('pressed');
  strike();
 }
-hit.addEventListener('pointerdown',pressBuzzer);
+addEventListener('pointerdown',pressBuzzer);
 // A second mouse button pressed while the first is held emits pointermove.
-hit.addEventListener('pointermove',e=>{
- if(e.pointerType==='mouse' && ((e.button===0 && (e.buttons&1)) || (e.button===2 && (e.buttons&2))))pressBuzzer(e);
+addEventListener('pointermove',e=>{
+ if(e.pointerType==='mouse' && e.button===2 && (e.buttons&2))pressBuzzer(e);
 });
 addEventListener('pointerup',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
 addEventListener('pointercancel',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
