@@ -136,7 +136,10 @@ function explode(){
  for(let i=0;i<perTap;i++){
   const a=(i+rand())*tau/perTap,speed=(.38+rand()*1.65)*Math.max(w,h);
   const dx=Math.cos(a),dy=Math.sin(a);
-  burst.push({name,x:box.left+box.width*(.5+.32*dx),y:box.top+box.height*(.5+.32*dy),
+  const radius=.12+.31*rand(),origin=a+(rand()-.5)*.8;
+  burst.push({name,delay:i%12===0?0:.24*rand(),
+   x:box.left+box.width*(.5+radius*Math.cos(origin)),
+   y:box.top+box.height*(.5+radius*Math.sin(origin)),
    vx:dx*speed,vy:dy*speed-180,size:20+rand()*22,angle:rand()-.5,spin:rand()*7-3.5,life:.65+rand()*.45});
  }
 }
@@ -193,6 +196,7 @@ function draw(now){
  }
  const air=Math.exp(-3*dt);
  burst=burst.filter(f=>{
+  if((f.delay-=dt)>0)return true;
   f.life-=dt;if(f.life<=0)return false;
   f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=air;f.vy=f.vy*air+940*dt;
   if(sheet.naturalWidth && f.x>-32 && f.x<w+32 && f.y>-32 && f.y<h+32){
