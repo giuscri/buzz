@@ -315,10 +315,8 @@ function ensureAudio(sound){
 for(const type of ['gesturestart','gesturechange','dblclick','selectstart'])
  addEventListener(type,e=>e.preventDefault(),{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
-// any mouse/pointer tap anywhere on the page (except the Reset link) counts as a tap
-addEventListener('pointerdown',e=>{
- if(e.button!==0 && e.pointerType==='mouse')return;
- if(e.target.closest && e.target.closest('#reset'))return;
+hit.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
  fingers.add(e.pointerId);
  hit.classList.add('pressed');
  strike();
@@ -326,17 +324,11 @@ addEventListener('pointerdown',e=>{
 addEventListener('pointerup',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
 addEventListener('pointercancel',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
 addEventListener('blur',()=>{ fingers.clear(); hit.classList.remove('pressed'); });
-hit.addEventListener('click',e=>{e.preventDefault()});
-// any key is a tap too
-addEventListener('keydown',e=>{
- if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
- if(e.target.closest && e.target.closest('#reset'))return;
- e.preventDefault();
- hit.classList.add('pressed');
- strike();
+// Native keyboard and assistive activation have no preceding pointer press.
+hit.addEventListener('click',e=>{
+ if(e.detail===0){strike();releaseSticker()}
 });
-addEventListener('keyup',()=>hit.classList.remove('pressed'));
-for(const event of ['pointerup','pointercancel','keyup','blur'])addEventListener(event,releaseSticker);
+for(const event of ['pointerup','pointercancel','blur'])addEventListener(event,releaseSticker);
 // Cartoon calls: delay, duration, pitch contour, vowel resonance, flutter rate/depth.
 const calls={
  ding:[[0,.55,[830,830]]],
