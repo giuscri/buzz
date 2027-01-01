@@ -378,7 +378,22 @@ hit.addEventListener('pointerdown',e=>{
 addEventListener('pointerup',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
 addEventListener('pointercancel',e=>{ fingers.delete(e.pointerId); if(!fingers.size)hit.classList.remove('pressed'); });
 addEventListener('blur',()=>{ fingers.clear(); hit.classList.remove('pressed'); });
-// Native keyboard and assistive activation have no preceding pointer press.
+// Share the pressed state with pointer IDs, including simultaneous keys.
+addEventListener('keydown',e=>{
+ if(page.closed==='1'||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return;
+ if(e.target===resetEl && (e.key==='Enter'||e.key===' '))return;
+ e.preventDefault();
+ if(e.repeat||count>=GOAL)return;
+ fingers.add(e.code||e.key);
+ hit.classList.add('pressed');
+ strike();
+});
+addEventListener('keyup',e=>{
+ if(!fingers.delete(e.code||e.key))return;
+ if(!fingers.size)hit.classList.remove('pressed');
+ releaseSticker();
+});
+// Assistive activation without a pointer press.
 hit.addEventListener('click',e=>{
  if(e.detail===0){strike();releaseSticker()}
 });
