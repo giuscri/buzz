@@ -34,7 +34,7 @@ html = html.replace('data-build="dev"', f'data-build="{release_id}" data-closed=
 files = {'version.json': json.dumps({'build': build, 'release': release_id, 'closed': closed}).encode()}
 for name in git('ls-files').splitlines():
     path = Path(name)
-    if path.suffix not in ('.mp3', '.webp', '.css', '.js'):
+    if path.suffix not in ('.mp3', '.webp', '.gif', '.css', '.js'):
         continue
     raw = path.read_bytes()
     public = f'{path.stem}.{blake3.blake3(raw).hexdigest()[:16]}{path.suffix}'
