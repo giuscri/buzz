@@ -80,13 +80,12 @@ main{position:relative;transform:perspective(1050px) rotateX(18deg);transform-or
 [data-tier="19"] #hit,.tier-19{--hi:#ffc2d1;--mid:#f43f5e;--lo:#be123c;--deep:#881337}
 [data-tier="19"] #score{--hi:#ffc2d1;--mid:#f43f5e}
 #closed{display:none}
-#closed h1{font-size:clamp(36px,8svh,64px);margin:0;letter-spacing:-.04em}
-#closed p{color:#c3caeb;font-size:21px;margin:0 0 3svh}
+#closed p{color:#c3caeb;font-size:21px;margin:3svh 0 0}
 #closed img{display:block;width:min(86vw,68svh,498px);height:auto;border-radius:22px}
 [data-closed="1"] body>*{display:none!important}
 [data-closed="1"] body #closed{display:block!important;text-align:center}
 </style>
-<section id=closed role=status><h1>Closed</h1><p>sleeping</p><img loading="lazy" src="sleeping.gif" width="498" height="372" alt="Donald Duck sleeping"></section>
+<section id=closed role=status><img loading="lazy" src="sleeping.gif" width="498" height="372" alt="Donald Duck sleeping"><p>sleeping…</p></section>
 <canvas id=snow aria-hidden=true></canvas>
 <div id=watch aria-label="Stopwatch">0:00.00</div>
 <div id=score><b id=count>0</b></div>
