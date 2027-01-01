@@ -31,11 +31,9 @@ main{position:relative;transform:perspective(1050px) rotateX(18deg);transform-or
 #hit i{position:absolute;inset:10%;display:block}
 #hit svg{position:absolute;inset:0;width:100%;height:100%}
 #hit i::after{content:'';position:absolute;inset:6.52174%;background:url(stickers-v1.webp) var(--pos,0 0)/400% 500% no-repeat}
-#hit.done i{display:none}
-#hit.done span{background:radial-gradient(ellipse at 42% 16%,#fff5b4,#ffc635 55%,#c06a00)}
-#hit.done span::after{content:"🏆";font-size:min(34vw,23svh,175px)}
-.done{box-shadow:0 0 0 5px #0e090a,0 7px 1px #ffffff20,0 0 46px color-mix(in srgb,var(--mid) 70%,transparent)}
-.done small{color:var(--hi)}
+#hit.done{visibility:hidden}
+main.blown{background:radial-gradient(ellipse,#060608 12%,#161317 46%,#0000 71%);box-shadow:none}
+main.blown::after{content:"";position:absolute;inset:10%;border-radius:50%;border:5px dashed #362725;box-shadow:inset 0 0 24px #000}
 #score small{transition:color 220ms ease}
 #score small,#score b{color:inherit}
 #score{--hi:#ff8270;--mid:#ff392d}
@@ -161,27 +159,55 @@ function celebrate(){
  }
 }
 let finaleStart=null;
-const fireworks=[[0,.5,.56],[450,.22,.33],[820,.78,.28],[1250,.46,.17],[1750,.18,.65],[1750,.82,.65],[2350,.5,.47]];
+let debris=[];
+function detonate(){
+ burst=[];confetti=[];
+ if(reduced.matches)return;
+ finaleStart=performance.now();
+ const paint=getComputedStyle(hit);
+ const palette=['#90919b','#272831',paint.getPropertyValue('--mid'),paint.getPropertyValue('--hi')];
+ debris=Array.from({length:220},(_,i)=>{
+  const a=rand()*tau,speed=1+rand()*5;
+  return {x:Math.cos(a)*speed,y:Math.sin(a)*speed-1.6,spin:rand()*18-9,
+   size:.035+rand()*.1,color:palette[i%4],life:.55+rand()*1.25};
+ });
+}
 function finale(now){
  if(finaleStart===null)return;
- const elapsed=now-finaleStart;
- if(elapsed>3900){finaleStart=null;return}
- pen.save();pen.lineCap='round';
- fireworks.forEach(([delay,x,y],i)=>{
-  const u=(elapsed-delay)/1500;
-  if(u<0||u>=1)return;
-  const radius=Math.min(w,h)*(i===0||i===6?.79:.44);
-  pen.globalAlpha=1-u*u;
-  pen.strokeStyle='#ffdc70';pen.lineWidth=6*(1-u);
-  pen.beginPath();pen.arc(w*x,h*y,radius*u,0,tau);pen.stroke();
-  pen.translate(w*x,h*y+90*u*u);
-  for(let j=0;j<90;j++){
-   const a=j*2.4+i,r=radius*(1-(1-u)**4)*(.45+.55*(j%7)/6);
-   const dx=Math.cos(a)*r,dy=Math.sin(a)*r;
-   pen.lineWidth=2+j%5;pen.strokeStyle=j%3?colors[(j+i)%colors.length]:'#ffdf77';
-   pen.beginPath();pen.moveTo(dx*.81,dy*.81);pen.lineTo(dx,dy);pen.stroke();
+ const t=Math.max(0,(now-finaleStart)/1000);
+ if(t>2.6){finaleStart=null;debris=[];return}
+ const b=hit.getBoundingClientRect(),d=b.width;
+ pen.save();pen.translate(b.left+d/2,b.top+b.height/2);
+ if(t<.48){
+  pen.globalAlpha=1-t/.48;pen.strokeStyle='#ffeab7';pen.lineWidth=10*(1-t/.48);
+  pen.beginPath();pen.arc(0,0,d*(.32+4*t),0,tau);pen.stroke();
+ }
+ debris.forEach((p,i)=>{
+  if(i<42){
+   const r=d*(.14+p.size+t*.17),k=d*(.04+.095*(1-Math.exp(-5*t)));
+   const x=p.x*k,y=p.y*k-t*d*.26;
+   const glow=pen.createRadialGradient(x,y,0,x,y,r);
+   const hot=t<p.life*.34;
+   glow.addColorStop(0,hot?'#fffad1':'#898181');
+   glow.addColorStop(.48,hot?'#ff8b18':'#403a3a');
+   glow.addColorStop(1,hot?'#ff420000':'#231f2000');
+   pen.globalAlpha=hot?.88:.38*(1-t/2.6)**2;
+   pen.fillStyle=glow;pen.fillRect(x-r,y-r,2*r,2*r);
+   return;
   }
-  pen.translate(-w*x,-h*y-90*u*u);
+  if(t>p.life)return;
+  const travel=d*(.06+.55*(1-Math.exp(-2*t)));
+  pen.save();pen.translate(p.x*travel,p.y*travel+d*2.7*t*t);
+  pen.globalAlpha=Math.min(1,(p.life-t)*3);
+  if(i<88){
+   pen.rotate(p.spin*t);pen.scale(d*p.size,d*p.size);
+   pen.fillStyle=p.color;pen.beginPath();pen.moveTo(-.6,-.4);pen.lineTo(.4,-.5);
+   pen.lineTo(.65,.1);pen.lineTo(-.2,.5);pen.closePath();pen.fill();
+  }else{
+   pen.rotate(Math.atan2(p.y+5*t,p.x));pen.fillStyle=t<.3?'#fff6b0':'#ff922f';
+   pen.fillRect(0,0,d*p.size*.7,2);
+  }
+  pen.restore();
  });
  pen.restore();
 }
@@ -270,6 +296,7 @@ function render(){
  const tier=Math.min(LAST,Math.floor(count/STEP));
  document.documentElement.dataset.tier=tier;
  hit.classList.toggle('done',count>=GOAL);
+ hit.parentElement.classList.toggle('blown',count>=GOAL);
  watchEl.classList.toggle('done',count>=GOAL);
 }
 render();
@@ -279,10 +306,10 @@ function bump(){
  if(count===1) startWatch();
  render();
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
- if(count%STEP===0)celebrate();
+ if(count%STEP===0 && count<GOAL)celebrate();
  if(count===GOAL){
   stopWatch();
-  if(!reduced.matches)finaleStart=performance.now();
+  detonate();
  }
  return true;
 }
@@ -291,8 +318,8 @@ const fingers=new Set();
 function strike(){
  if(page.closed==='1')return;
  if(!bump())return;
- explode();
- ensureAudio(current);
+ if(count<GOAL)explode();
+ ensureAudio(count===GOAL?'blast':current);
  if(count===GOAL)hit.setAttribute("aria-label","Finished");
 }
 // Keep the pressed sticker through the milestone; prepare the next one on release.
@@ -461,10 +488,26 @@ async function loadRecordings(){
   if(response.ok)bank=await ctx.decodeAudioData(await response.arrayBuffer());
  }catch{}finally{loading=false}
 }
+// One sharp crack, a descending pressure thump and a longer filtered noise tail.
+function blastClip(){
+ if(clips.has('blast'))return clips.get('blast');
+ const rate=24000,buffer=ctx.createBuffer(1,rate*2,rate),data=buffer.getChannelData(0);
+ let low=0,mid=0,phase=0;
+ for(let i=0;i<data.length;i++){
+  const t=i/rate,n=rand()*2-1;
+  low+=.032*(n-low);mid+=.19*(n-mid);
+  phase+=tau*(48+135*Math.exp(-18*t))/rate;
+  const crack=n*Math.exp(-33*t),rumble=low*3.8*Math.exp(-2.3*t);
+  const thump=(.55*Math.sin(phase)+.25*Math.sin(phase*2.1))*Math.exp(-6*t);
+  data[i]=.78*Math.tanh(crack+rumble+thump+mid*1.6*Math.exp(-5*t))*Math.min(1,i/40,(2-t)*10);
+ }
+ clips.set('blast',buffer);
+ return buffer;
+}
 function playSound(name){
  const src=ctx.createBufferSource(),out=ctx.createGain();
- const recorded=bank && name!=='ding';
- src.buffer=recorded?bank:clip(name);
+ const recorded=bank && name!=='ding' && name!=='blast';
+ src.buffer=recorded?bank:name==='blast'?blastClip():clip(name);
  const t=ctx.currentTime;
  if(previous)previous.gain.setTargetAtTime(0,t,.012);
  previous=out;
