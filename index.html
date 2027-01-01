@@ -9,7 +9,8 @@ main{width:min(82vw,53svh,410px);aspect-ratio:1;border-radius:50%;background:lin
 span{display:grid;place-items:center;background:radial-gradient(ellipse at 42% 16%,var(--hi),var(--mid) 50%,var(--lo) 85%,var(--deep));color:white;font:1000 min(15vw,10svh,76px) system-ui;letter-spacing:-.05em;text-shadow:0 2px #00000055;box-shadow:inset 0 3px 4px #ffffff80,inset 0 -4px 6px #00000044,0 5px 8px #49000966;transform:translateY(-13px);transition:transform 68ms cubic-bezier(.15,1.25,.4,1),box-shadow 55ms}
 .pressed span{transform:translateY(0);box-shadow:inset 0 3px 6px #00000088,inset 0 -2px 3px #00000033,0 0 1px #49000966;transition-duration:20ms}
 @media(prefers-reduced-motion:reduce){span{transition:none}}
-main{position:relative}
+/* Project the rim, cap and sticker together. Press travel stays in local coordinates. */
+main{position:relative;transform:perspective(1050px) rotateX(18deg);transform-origin:50% 60%}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #score{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1;user-select:none;-webkit-user-select:none}
 #score b{font:1000 clamp(46px,13svh,92px) system-ui;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--hi,#fff);text-shadow:0 2px 0 #00000044,0 0 26px var(--mid,#ff392d);transition:color 220ms ease,text-shadow 220ms ease;transform-origin:50% 60%}
@@ -23,7 +24,7 @@ main{position:relative}
 #watch.run{color:#ffffffcc}
 #watch.done{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
-#hit i{position:absolute;inset:10% 10% 12%;display:block}
+#hit i{position:absolute;inset:10%;display:block}
 #hit svg{position:absolute;inset:0;width:100%;height:100%}
 #hit i::after{content:'';position:absolute;inset:6.52174%;background:url(sounds.webp?v=photo) var(--pos,0 0)/400% 500% no-repeat}
 #hit.done i{display:none}
@@ -250,14 +251,17 @@ function bump(){
  }
  return true;
 }
-resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound("ding");render();resetWatch()};
+resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound(soundFor(1));render();resetWatch()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
  explode();
- const sound=soundFor(count);
- showSound(sound);
- ensureAudio(sound);
+ ensureAudio(current);
+ if(count===GOAL)hit.setAttribute("aria-label","Finished");
+}
+// Keep the pressed sticker through the milestone; prepare the next one on release.
+function releaseSticker(){
+ if(count<GOAL && Math.floor(count/STEP)!==setIndex)showSound(soundFor(count+1));
 }
 // A restored tab can have a running but silent audio device. Rebuild on the next tap.
 function retireAudio(){
@@ -315,6 +319,7 @@ addEventListener('keydown',e=>{
  strike();
 });
 addEventListener('keyup',()=>hit.classList.remove('pressed'));
+for(const event of ['pointerup','pointercancel','keyup','blur'])addEventListener(event,releaseSticker);
 // Cartoon calls: delay, duration, pitch contour, vowel resonance, flutter rate/depth.
 const calls={
  ding:[[0,.55,[830,830]]],
@@ -372,7 +377,7 @@ const dies=[
 "M202 61Q191 62 185 64 180 67 172 72 165 78 155 87 146 96 139 107 133 118 126 135 120 153 115 161 110 169 109 177 108 186 111 195 114 205 113 210 113 215 99 228 85 241 81 246 78 252 75 259 73 266 72 279 72 293 73 297 74 302 74 312 74 323 75 329 77 336 83 348 90 361 97 368 104 376 114 382 124 389 136 393 149 398 170 402 191 406 214 406 238 407 253 405 268 403 279 400 291 397 303 392 315 388 327 381 339 374 348 365 358 357 366 346 375 336 378 329 382 323 384 313 387 304 387 294 387 284 385 271 383 258 377 242 371 226 363 210 355 194 348 184 342 175 334 167 327 160 320 155 314 151 308 133 302 116 296 107 291 99 280 89 269 79 257 73 246 68 230 64 214 60 202 61Z",
 "M413 125Q410 117 401 107 392 98 383 95 375 92 364 94 354 96 341 95 328 94 319 98 311 102 222 164 134 227 118 237 103 247 90 261 77 275 65 281 53 287 50 290 47 294 45 298 44 303 44 315 45 327 48 334 51 342 70 358 89 375 98 380 107 385 112 385 117 385 121 383 125 382 135 371 146 361 154 360 163 359 169 356 176 354 271 282 366 211 380 198 395 186 405 167 416 149 416 141 416 133 413 125Z"
 ];
-showSound("ding");
+showSound(soundFor(1));
 function showSound(name){
  const index=Object.keys(calls).indexOf(name);
  document.getElementById('cut').setAttribute('d',dies[index]);
