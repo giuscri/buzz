@@ -87,25 +87,99 @@ main.blown::after{content:"";position:absolute;inset:10%;border-radius:50%;borde
 [data-closed="1"] body>*{display:none!important}
 [data-closed="1"] body #closed{display:block!important;text-align:center}
 
+#arena{position:fixed;inset:0;display:flex}
+.lane{position:relative;overflow:hidden;flex:1;display:grid;place-content:center;justify-items:center;gap:4svh;min-width:0}
+.duel .lane:first-child{background:linear-gradient(#ff514319,transparent);border-right:1px solid #ffffff30}
+.duel .lane:last-child{background:linear-gradient(#389bff20,transparent)}
+#watch,#reset,#result{z-index:3;position:fixed;left:50%;transform:translateX(-50%);right:auto}
+#reset{bottom:3svh;color:#ffffffad;padding:10px 22px;background:#22242e;border:1px solid #ffffff20}
+#result{top:10svh;font:bold 13px system-ui;color:#ffd565;background:#171820;padding:5px 12px;border-radius:20px;white-space:nowrap;pointer-events:none}
+#result:empty{display:none}
+#snow{position:absolute}
+:host(.dual) main{width:min(37vw,46svh,410px)}
+:host(.dual) #score b{font-size:min(12svh,13vw,88px)}
+:host(.dual) #score small{color:var(--hi);font-size:clamp(10px,1.3vw,15px);margin-bottom:1svh}
+:host(.dual) #hit{cursor:default}
+:host(.dual) main{cursor:default}
+:host(.dual) #score{gap:0}
+@media(max-height:500px){#result{top:auto;bottom:15svh}#watch{padding-top:3px}}
 </style>
 <section id=closed role=status><img loading="lazy" src="sleeping.gif" width="498" height="372" alt="Donald Duck sleeping"></section>
-<canvas id=snow aria-hidden=true></canvas>
 <div id=watch aria-label="Stopwatch">0:00.00</div>
 
+<div id=arena></div><div id=result role=status></div>
+<template id=board><div id=boardFrame style="display:contents"><canvas id=snow aria-hidden=true></canvas>
 <div id=score><b id=count>0</b></div>
 <main><button id=hit aria-label="Buzz: ding"><span><i aria-hidden="true"><svg viewBox="0 0 460 460" preserveAspectRatio="none">
 <defs><path id="cut"/></defs>
 <use href="#cut" y="4" fill="#260909" opacity=".26"/>
 <use href="#cut" y="2" fill="#d5d3cf"/>
 <use href="#cut" fill="white"/></svg></i></span></button></main>
+</div></template>
 <button id=reset>Reset</button>
 <script>
-const sky=document.querySelector('#snow'), pen=sky.getContext('2d');
+const page=document.documentElement.dataset;
+const duel=matchMedia('(any-pointer:fine)').matches || !navigator.maxTouchPoints;
+const arena=document.querySelector('#arena'),result=document.querySelector('#result'),resetEl=document.querySelector('#reset');
+let winner=null;
+arena.classList.toggle('duel',duel);
+function announce(){result.textContent=!duel?'':winner?`${winner} wins!`:'First to 1,000'}
+announce();
+const GOAL=1000,STEP=50,BLAST_STEP=100,LAST=GOAL/STEP-1;
+// stopwatch: runs from the first tap until the counter reaches GOAL
+const watchEl=document.querySelector('#watch');
+let watchStart=0,watchElapsed=0,watchRaf=0,watchRunning=false;
+function fmtWatch(ms){
+ const m=Math.floor(ms/60000), s=Math.floor(ms%60000/1000), cs=Math.floor(ms%1000/10);
+ return `${m}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+}
+function paintWatch(){
+ watchEl.textContent=fmtWatch(watchRunning?watchElapsed+performance.now()-watchStart:watchElapsed);
+}
+function tickWatch(){
+ if(!watchRunning)return;
+ paintWatch();
+ watchRaf=requestAnimationFrame(tickWatch);
+}
+function startWatch(){
+ if(watchRunning)return;
+ watchRunning=true;watchStart=performance.now();
+ watchEl.classList.add('run');
+ tickWatch();
+}
+function stopWatch(){
+ if(!watchRunning)return;
+ watchElapsed+=performance.now()-watchStart;
+ watchRunning=false;cancelAnimationFrame(watchRaf);
+ watchEl.classList.remove('run');
+ paintWatch();
+}
+function resetWatch(){
+ watchRunning=false;cancelAnimationFrame(watchRaf);
+ watchElapsed=0;watchEl.classList.remove('run','done');
+ paintWatch();
+}
+// keep the time accurate if the tab is backgrounded mid-run
+addEventListener('visibilitychange',()=>{ if(watchRunning&&!document.hidden){cancelAnimationFrame(watchRaf);tickWatch();} });
+resetWatch();
+function makePlayer(role){
+ const lane=document.createElement('section');
+ lane.className=duel?'lane dual':'lane';
+ arena.append(lane);
+ const root=lane.attachShadow({mode:'open'});
+ root.append(document.querySelector('style').cloneNode(true),document.querySelector('#board').content.cloneNode(true));
+ const board=root.querySelector('#boardFrame');
+ if(duel){
+  const label=document.createElement('small');label.textContent=role;
+  root.querySelector('#score').prepend(label);
+  root.querySelector('#hit').tabIndex=-1;
+ }
+const sky=root.querySelector('#snow'), pen=sky.getContext('2d');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const rand=Math.random, tau=Math.PI*2;
 let w,h,flakes,burst=[],confetti=[],last=0,frame;
 const colors=['#ff392d','#ffd23f','#3ddc97','#4aa8ff','#ff7ae0','#ffffff'];
-const party=document.querySelector('#score');
+const party=root.querySelector('#score');
 function resize(){
  w=sky.clientWidth;h=sky.clientHeight;
  const scale=Math.min(devicePixelRatio,2);
@@ -138,7 +212,7 @@ function explode(){
   const dx=Math.cos(a),dy=Math.sin(a);
   const radius=.12+.31*rand(),origin=a+(rand()-.5)*.8;
   burst.push({name,delay:i%12===0?0:.24*rand(),
-   x:box.left+box.width*(.5+radius*Math.cos(origin)),
+   x:box.left-lane.offsetLeft+box.width*(.5+radius*Math.cos(origin)),
    y:box.top+box.height*(.5+radius*Math.sin(origin)),
    vx:dx*speed,vy:dy*speed-180,size:20+rand()*22,angle:rand()-.5,spin:rand()*7-3.5,life:.65+rand()*.45});
  }
@@ -179,7 +253,7 @@ function finale(now){
  const t=Math.max(0,(now-finaleStart)/1000);
  if(t>2.6){finaleStart=null;debris=[];return}
  const b=hit.getBoundingClientRect(),d=b.width;
- pen.save();pen.translate(b.left+d/2,b.top+b.height/2);
+ pen.save();pen.translate(b.left-lane.offsetLeft+d/2,b.top+b.height/2);
  if(t<.48){
   pen.globalAlpha=1-t/.48;pen.strokeStyle='#ffeab7';pen.lineWidth=10*(1-t/.48);
   pen.beginPath();pen.arc(0,0,d*(.32+4*t),0,tau);pen.stroke();
@@ -252,56 +326,19 @@ function draw(now){
 }
 addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
 let ctx, previous, master, pending;
-const hit=document.querySelector('#hit');
-const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
-const GOAL=1000,STEP=50,BLAST_STEP=100,LAST=GOAL/STEP-1;
+const hit=root.querySelector('#hit');
+const countEl=root.querySelector('#count');
 let count=0;
 
-// stopwatch: runs from the first tap until the counter reaches GOAL
-const watchEl=document.querySelector('#watch');
-let watchStart=0,watchElapsed=0,watchRaf=0,watchRunning=false;
-function fmtWatch(ms){
- const m=Math.floor(ms/60000), s=Math.floor(ms%60000/1000), cs=Math.floor(ms%1000/10);
- return `${m}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
-}
-function paintWatch(){
- watchEl.textContent=fmtWatch(watchRunning?watchElapsed+performance.now()-watchStart:watchElapsed);
-}
-function tickWatch(){
- if(!watchRunning)return;
- paintWatch();
- watchRaf=requestAnimationFrame(tickWatch);
-}
-function startWatch(){
- if(watchRunning)return;
- watchRunning=true;watchStart=performance.now();
- watchEl.classList.add('run');
- tickWatch();
-}
-function stopWatch(){
- if(!watchRunning)return;
- watchElapsed+=performance.now()-watchStart;
- watchRunning=false;cancelAnimationFrame(watchRaf);
- watchEl.classList.remove('run');
- paintWatch();
-}
-function resetWatch(){
- watchRunning=false;cancelAnimationFrame(watchRaf);
- watchElapsed=0;watchEl.classList.remove('run','done');
- paintWatch();
-}
-// keep the time accurate if the tab is backgrounded mid-run
-addEventListener('visibilitychange',()=>{ if(watchRunning&&!document.hidden){cancelAnimationFrame(watchRaf);tickWatch();} });
-resetWatch();
 function render(){
  countEl.textContent=count.toLocaleString();
 
- resetEl.classList.toggle('on',count>0);
+ if(count)resetEl.classList.add('on');
  const tier=Math.min(LAST,Math.floor(count/STEP));
- document.documentElement.dataset.tier=tier;
+ board.dataset.tier=role==='Mouse'?(tier+6)%(LAST+1):tier;
  hit.classList.toggle('done',count>=GOAL);
  hit.parentElement.classList.toggle('blown',count>=GOAL);
- watchEl.classList.toggle('done',count>=GOAL);
+
 }
 render();
 function bump(){
@@ -310,15 +347,15 @@ function bump(){
  if(count===1) startWatch();
  render();
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
- if(count===GOAL)stopWatch();
+ if(count===GOAL){winner=role;stopWatch();watchEl.classList.add('done');announce()}
  if(count%BLAST_STEP===0)detonate();
  else if(count%STEP===0)celebrate();
  return true;
 }
-resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound(soundFor(1));render();resetWatch();if(updatePending)checkRelease()};
+function reset(){fingers.clear();hit.classList.remove("pressed");retireAudio();finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound(soundFor(1));render();}
 const fingers=new Set();
 function strike(){
- if(page.closed==='1')return;
+ if(winner||page.closed==='1')return;
  if(!bump())return;
  const blast=count%BLAST_STEP===0;
  if(!blast)explode();
@@ -371,9 +408,10 @@ for(const type of ['gesturestart','gesturechange','dblclick','selectstart'])
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 addEventListener('contextmenu',e=>e.preventDefault());
 function pressBuzzer(e){
+ if(winner||role==='Keyboard'||(duel&&e.pointerType!=='mouse'))return;
  if(e.pointerType==='mouse'){
   if((e.button!==0 && e.button!==2) || resetEl.contains(e.target))return;
- }else if(e.button!==0 || !hit.contains(e.target))return;
+ }else if(e.button!==0 || !e.composedPath().includes(hit))return;
  fingers.add(e.pointerId);
  hit.classList.add('pressed');
  strike();
@@ -388,7 +426,7 @@ addEventListener('pointercancel',e=>{ fingers.delete(e.pointerId); if(!fingers.s
 addEventListener('blur',()=>{ fingers.clear(); hit.classList.remove('pressed'); });
 // Share the pressed state with pointer IDs, including simultaneous keys.
 addEventListener('keydown',e=>{
- if(page.closed==='1'||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return;
+ if(winner||role==='Mouse'||page.closed==='1'||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return;
  if(e.target===resetEl && (e.key==='Enter'||e.key===' '))return;
  e.preventDefault();
  if(e.repeat||count>=GOAL)return;
@@ -403,9 +441,9 @@ addEventListener('keyup',e=>{
 });
 // Assistive activation without a pointer press.
 hit.addEventListener('click',e=>{
- if(e.detail===0){strike();releaseSticker()}
+ if(!duel && e.detail===0){strike();releaseSticker()}
 });
-for(const event of ['pointerup','pointercancel','blur'])addEventListener(event,releaseSticker);
+for(const event of (role==='Keyboard'?['blur']:['pointerup','pointercancel','blur']))addEventListener(event,releaseSticker);
 // Cartoon calls: delay, duration, pitch contour, vowel resonance, flutter rate/depth.
 const calls={
  ding:[[0,.55,[830,830]]],
@@ -466,7 +504,7 @@ const dies=[
 showSound(soundFor(1));
 function showSound(name){
  const index=Object.keys(calls).indexOf(name);
- document.getElementById('cut').setAttribute('d',dies[index]);
+ root.getElementById('cut').setAttribute('d',dies[index]);
  hit.style.setProperty('--pos',`${index%4*100/3}% ${Math.floor(index/4)*25}%`);
  hit.setAttribute('aria-label',count===GOAL?'Finished':`Buzz: ${name}`);
 }
@@ -542,12 +580,19 @@ function playSound(name){
  if(recorded)src.start(t,(Object.keys(calls).indexOf(name)-1)*1.6,1.57);
  else src.start(t);
 }
+return {reset,active:()=>count>0,stop(){retireAudio();cancelAnimationFrame(frame)}};
+}
+const players=duel?[makePlayer('Keyboard'),makePlayer('Mouse')]:[makePlayer('Solo')];
+resetEl.onclick=()=>{
+ winner=null;announce();resetWatch();resetEl.classList.remove('on');resetEl.blur();
+ players.forEach(p=>p.reset());if(updatePending)checkRelease();
+};
 // A release ID changes even for a redeploy of the same commit.
-const page=document.documentElement.dataset;
+
 let checking=false,updatePending=false;
 function closeBuzz(){
  page.closed='1';
- stopWatch();retireAudio();cancelAnimationFrame(frame);
+ stopWatch();players.forEach(p=>p.stop());
 }
 async function checkRelease(){
  if(checking || document.hidden || page.build==='dev')return;
@@ -560,7 +605,7 @@ async function checkRelease(){
   if(!/^[a-f0-9]{32}$/.test(info.release)||typeof info.closed!=='boolean')return;
   if(info.closed){closeBuzz();if(info.release!==page.build)location.reload();return}
   updatePending=info.release!==page.build || page.closed==='1';
-  if(updatePending && (!count || page.closed==='1'))location.reload();
+  if(updatePending && (!players.some(p=>p.active()) || page.closed==='1'))location.reload();
  }catch{}finally{clearTimeout(timeout);checking=false}
 }
 if(page.closed==='1')closeBuzz();
