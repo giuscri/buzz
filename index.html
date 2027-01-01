@@ -131,9 +131,10 @@ function miniSticker(name){
 function explode(){
  if(reduced.matches)return;
  const box=hit.getBoundingClientRect(),name=current;
- burst=burst.slice(-96);
- for(let i=0;i<24;i++){
-  const a=(i+rand())*tau/24,speed=(.65+rand()*1.25)*Math.max(w,h);
+ const perTap=144;
+ burst=burst.slice(-3*perTap);
+ for(let i=0;i<perTap;i++){
+  const a=(i+rand())*tau/perTap,speed=(.38+rand()*1.65)*Math.max(w,h);
   const dx=Math.cos(a),dy=Math.sin(a);
   burst.push({name,x:box.left+box.width*(.5+.32*dx),y:box.top+box.height*(.5+.32*dy),
    vx:dx*speed,vy:dy*speed-180,size:20+rand()*22,angle:rand()-.5,spin:rand()*7-3.5,life:.65+rand()*.45});
@@ -194,7 +195,7 @@ function draw(now){
  burst=burst.filter(f=>{
   f.life-=dt;if(f.life<=0)return false;
   f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=air;f.vy=f.vy*air+940*dt;
-  if(sheet.naturalWidth){
+  if(sheet.naturalWidth && f.x>-32 && f.x<w+32 && f.y>-32 && f.y<h+32){
    f.angle+=f.spin*dt;
    pen.save();pen.translate(f.x,f.y);pen.rotate(f.angle);
    pen.globalAlpha=Math.min(1,f.life*4);
