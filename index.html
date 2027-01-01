@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Buzz!</title>
+<!doctype html><html lang=en data-build="dev"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Buzz!</title>
 <style>
 body{margin:0;background:#13141a;color:white;font:16px system-ui;min-height:100svh;display:grid;place-content:center;justify-items:center;gap:6svh;background-image:radial-gradient(#ffffff0e 1px,transparent 1px);background-size:16px 16px}
 button{cursor:pointer;touch-action:manipulation;user-select:none;border:none;-webkit-tap-highlight-color:transparent}
@@ -79,7 +79,11 @@ main{position:relative;transform:perspective(1050px) rotateX(18deg);transform-or
 [data-tier="18"] #score{--hi:#f0b8e8;--mid:#d946ef}
 [data-tier="19"] #hit,.tier-19{--hi:#ffc2d1;--mid:#f43f5e;--lo:#be123c;--deep:#881337}
 [data-tier="19"] #score{--hi:#ffc2d1;--mid:#f43f5e}
+#closed{display:none}
+[data-closed="1"] body>*{display:none!important}
+[data-closed="1"] body #closed{display:block!important;text-align:center}
 </style>
+<section id=closed role=status><h1>Buzz is closed</h1>Check back soon!</section>
 <canvas id=snow aria-hidden=true></canvas>
 <div id=watch aria-label="Stopwatch">0:00.00</div>
 <div id=score><b id=count>0</b></div>
@@ -158,6 +162,7 @@ function finale(now){
  pen.restore();
 }
 function draw(now){
+ if(document.documentElement.dataset.closed==='1')return;
  const dt=Math.min(.04,(now-last)/1000);last=now;
  pen.clearRect(0,0,w,h);pen.fillStyle='#f4fbff';
  const drag=Math.exp(-6*dt);
@@ -251,9 +256,10 @@ function bump(){
  }
  return true;
 }
-resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound(soundFor(1));render();resetWatch()};
+resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];showSound(soundFor(1));render();resetWatch();if(updatePending)checkRelease()};
 const fingers=new Set();
 function strike(){
+ if(page.closed==='1')return;
  if(!bump())return;
  explode();
  ensureAudio(current);
@@ -441,4 +447,30 @@ function playSound(name){
  if(recorded)src.start(t,(Object.keys(calls).indexOf(name)-1)*1.6,1.57);
  else src.start(t);
 }
+// A release ID changes even for a redeploy of the same commit.
+const page=document.documentElement.dataset;
+let checking=false,updatePending=false;
+function closeBuzz(){
+ page.closed='1';
+ stopWatch();retireAudio();cancelAnimationFrame(frame);
+}
+async function checkRelease(){
+ if(checking || document.hidden || page.build==='dev')return;
+ checking=true;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
+ try{
+  const res=await fetch('/version.json',{cache:'no-store',signal:controller.signal});
+  if(!res.ok)return;
+  const info=await res.json();
+  if(!/^[a-f0-9]{32}$/.test(info.release)||typeof info.closed!=='boolean')return;
+  if(info.closed){closeBuzz();return}
+  updatePending=info.release!==page.build || page.closed==='1';
+  if(updatePending && (!count || page.closed==='1'))location.reload();
+ }catch{}finally{clearTimeout(timeout);checking=false}
+}
+if(page.closed==='1')closeBuzz();
+addEventListener('pageshow',checkRelease);
+document.addEventListener('visibilitychange',checkRelease);
+addEventListener('online',checkRelease);
+setInterval(checkRelease,30000);
 </script></html>

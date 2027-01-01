@@ -6,3 +6,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /calls-v1.mp3
   Cache-Control: public, max-age=31536000, immutable
+/version.json
+  Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
