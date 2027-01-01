@@ -31,9 +31,11 @@ main{position:relative;transform:perspective(1050px) rotateX(18deg);transform-or
 #hit i{position:absolute;inset:10%;display:block}
 #hit svg{position:absolute;inset:0;width:100%;height:100%}
 #hit i::after{content:'';position:absolute;inset:6.52174%;background:url(stickers-v1.webp) var(--pos,0 0)/400% 500% no-repeat}
-#hit.done{visibility:hidden}
-main.blown{background:radial-gradient(ellipse,#060608 12%,#161317 46%,#0000 71%);box-shadow:none}
-main.blown::after{content:"";position:absolute;inset:10%;border-radius:50%;border:5px dashed #362725;box-shadow:inset 0 0 24px #000}
+#hit.done{cursor:default}
+#hit.done::before{filter:brightness(.34)}
+#hit.done span{transform:translateY(3px) scale(.972);filter:saturate(.38) brightness(.66);box-shadow:inset 0 15px 19px #140b0bba,inset 0 -3px 4px #fff3;transition:filter 1.15s,box-shadow .45s;animation:settle .58s ease-out}
+@keyframes settle{0%{transform:translateY(-8px)}18%{transform:translateY(3px)}37%{transform:translateY(-4px)}54%{transform:translateY(3px)}68%{transform:translateY(0)}100%{transform:translateY(3px) scale(.972)}}
+@media(prefers-reduced-motion:reduce){#hit.done span{animation:none;transition:none}}
 #score small{transition:color 220ms ease}
 #score small,#score b{color:inherit}
 #score{--hi:#ff8270;--mid:#ff392d}
@@ -159,56 +161,26 @@ function celebrate(){
  }
 }
 let finaleStart=null;
-let debris=[];
-function detonate(){
- burst=[];confetti=[];
- if(reduced.matches)return;
- finaleStart=performance.now();
- const paint=getComputedStyle(hit);
- const palette=['#90919b','#272831',paint.getPropertyValue('--mid'),paint.getPropertyValue('--hi')];
- debris=Array.from({length:220},(_,i)=>{
-  const a=rand()*tau,speed=1+rand()*5;
-  return {x:Math.cos(a)*speed,y:Math.sin(a)*speed-1.6,spin:rand()*18-9,
-   size:.035+rand()*.1,color:palette[i%4],life:.55+rand()*1.25};
- });
-}
+// Soft vapor escaping from the two rear seams; older wisps spread and drift.
+const mist=document.createElement('canvas');mist.width=mist.height=96;
+const brush=mist.getContext('2d'),fade=brush.createRadialGradient(48,48,0,48,48,48);
+fade.addColorStop(0,'#e1e6ed');fade.addColorStop(.45,'#ced4df60');fade.addColorStop(1,'#bbc3d000');
+brush.fillStyle=fade;brush.fillRect(0,0,96,96);
 function finale(now){
  if(finaleStart===null)return;
- const t=Math.max(0,(now-finaleStart)/1000);
- if(t>2.6){finaleStart=null;debris=[];return}
- const b=hit.getBoundingClientRect(),d=b.width;
- pen.save();pen.translate(b.left+d/2,b.top+b.height/2);
- if(t<.48){
-  pen.globalAlpha=1-t/.48;pen.strokeStyle='#ffeab7';pen.lineWidth=10*(1-t/.48);
-  pen.beginPath();pen.arc(0,0,d*(.32+4*t),0,tau);pen.stroke();
+ const t=(now-finaleStart)/1000;
+ if(t>3.8){finaleStart=null;return}
+ const b=hit.getBoundingClientRect();
+ pen.save();
+ for(let j=0;j<3;j++)for(let i=0;i<110;i++){
+  const side=j===1?-1:1,born=i/110,u=(t-.12-j*.33-born*1.1)/1.95;
+  if(u<0||u>1)continue;
+  const x=b.left+b.width*(.5+side*(.33+.13*u)+u*(.079*Math.sin(7*u+born*4+j)+.046*Math.sin(17*u+born*9)+.09*Math.sin(i*53)));
+  const y=b.top+b.height*(.12-u*(.65+.08*Math.sin(i*97)));
+  const r=b.width*(.033+.21*u)*(1+.2*Math.cos(i*13));
+  pen.globalAlpha=.084*(1-u)**1.7*(1-born*.9)*Math.min(1,u*19);
+  pen.drawImage(mist,x-r,y-r,2*r,2*r);
  }
- debris.forEach((p,i)=>{
-  if(i<42){
-   const r=d*(.14+p.size+t*.17),k=d*(.04+.095*(1-Math.exp(-5*t)));
-   const x=p.x*k,y=p.y*k-t*d*.26;
-   const glow=pen.createRadialGradient(x,y,0,x,y,r);
-   const hot=t<p.life*.34;
-   glow.addColorStop(0,hot?'#fffad1':'#898181');
-   glow.addColorStop(.48,hot?'#ff8b18':'#403a3a');
-   glow.addColorStop(1,hot?'#ff420000':'#231f2000');
-   pen.globalAlpha=hot?.88:.38*(1-t/2.6)**2;
-   pen.fillStyle=glow;pen.fillRect(x-r,y-r,2*r,2*r);
-   return;
-  }
-  if(t>p.life)return;
-  const travel=d*(.06+.55*(1-Math.exp(-2*t)));
-  pen.save();pen.translate(p.x*travel,p.y*travel+d*2.7*t*t);
-  pen.globalAlpha=Math.min(1,(p.life-t)*3);
-  if(i<88){
-   pen.rotate(p.spin*t);pen.scale(d*p.size,d*p.size);
-   pen.fillStyle=p.color;pen.beginPath();pen.moveTo(-.6,-.4);pen.lineTo(.4,-.5);
-   pen.lineTo(.65,.1);pen.lineTo(-.2,.5);pen.closePath();pen.fill();
-  }else{
-   pen.rotate(Math.atan2(p.y+5*t,p.x));pen.fillStyle=t<.3?'#fff6b0':'#ff922f';
-   pen.fillRect(0,0,d*p.size*.7,2);
-  }
-  pen.restore();
- });
  pen.restore();
 }
 function draw(now){
@@ -296,7 +268,7 @@ function render(){
  const tier=Math.min(LAST,Math.floor(count/STEP));
  document.documentElement.dataset.tier=tier;
  hit.classList.toggle('done',count>=GOAL);
- hit.parentElement.classList.toggle('blown',count>=GOAL);
+
  watchEl.classList.toggle('done',count>=GOAL);
 }
 render();
@@ -309,7 +281,8 @@ function bump(){
  if(count%STEP===0 && count<GOAL)celebrate();
  if(count===GOAL){
   stopWatch();
-  detonate();
+  burst=[];confetti=[];
+  if(!reduced.matches)finaleStart=performance.now();
  }
  return true;
 }
@@ -319,7 +292,7 @@ function strike(){
  if(page.closed==='1')return;
  if(!bump())return;
  if(count<GOAL)explode();
- ensureAudio(count===GOAL?'blast':current);
+ ensureAudio(count===GOAL?'release':current);
  if(count===GOAL)hit.setAttribute("aria-label","Finished");
 }
 // Keep the pressed sticker through the milestone; prepare the next one on release.
@@ -488,26 +461,27 @@ async function loadRecordings(){
   if(response.ok)bank=await ctx.decodeAudioData(await response.arrayBuffer());
  }catch{}finally{loading=false}
 }
-// One sharp crack, a descending pressure thump and a longer filtered noise tail.
-function blastClip(){
- if(clips.has('blast'))return clips.get('blast');
- const rate=24000,buffer=ctx.createBuffer(1,rate*2,rate),data=buffer.getChannelData(0);
- let low=0,mid=0,phase=0;
+// Damped plastic impacts, spring resonance and a brief pressure release.
+function releaseClip(){
+ if(clips.has('release'))return clips.get('release');
+ const rate=24000,buffer=ctx.createBuffer(1,rate*1.65,rate),data=buffer.getChannelData(0);
+ let air=0,low=0;
  for(let i=0;i<data.length;i++){
   const t=i/rate,n=rand()*2-1;
-  low+=.032*(n-low);mid+=.19*(n-mid);
-  phase+=tau*(48+135*Math.exp(-18*t))/rate;
-  const crack=n*Math.exp(-33*t),rumble=low*3.8*Math.exp(-2.3*t);
-  const thump=(.55*Math.sin(phase)+.25*Math.sin(phase*2.1))*Math.exp(-6*t);
-  data[i]=.78*Math.tanh(crack+rumble+thump+mid*1.6*Math.exp(-5*t))*Math.min(1,i/40,(2-t)*10);
+  air+=.48*(n-air);low+=.18*(air-low);
+  let v=(air-low)*.33*Math.min(1,Math.max(0,t-.11)*12)*Math.exp(-2*t);
+  for(const [delay,gain,f] of [[0,.32,550],[.10,.64,125],[.30,.29,160],[.48,.13,185]]){
+   const u=t-delay;if(u<0)continue;
+   v+=gain*(n*Math.exp(-245*u)+Math.exp(-36*u)*(.65*Math.sin(tau*f*u)+.31*Math.sin(tau*f*2.7*u))+.085*Math.exp(-13*u)*Math.sin(tau*837*u));
+  }
+  data[i]=.8*Math.tanh(v)*Math.min(1,(1.65-t)*10);
  }
- clips.set('blast',buffer);
- return buffer;
+ clips.set('release',buffer);return buffer;
 }
 function playSound(name){
  const src=ctx.createBufferSource(),out=ctx.createGain();
- const recorded=bank && name!=='ding' && name!=='blast';
- src.buffer=recorded?bank:name==='blast'?blastClip():clip(name);
+ const recorded=bank && name!=='ding' && name!=='release';
+ src.buffer=recorded?bank:name==='release'?releaseClip():clip(name);
  const t=ctx.currentTime;
  if(previous)previous.gain.setTargetAtTime(0,t,.012);
  previous=out;
