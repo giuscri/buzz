@@ -152,7 +152,7 @@ function draw(now){
  if(!reduced.matches)frame=requestAnimationFrame(draw);
 }
 addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
-let ctx, previous, master;
+let ctx, previous, master, pending;
 const hit=document.querySelector('#hit');
 const countEl=document.querySelector('#count'), resetEl=document.querySelector('#reset');
 const GOAL=1000,STEP=50,LAST=GOAL/STEP-1;
@@ -212,45 +212,48 @@ function bump(){
  if(count>=GOAL) stopWatch();
  return true;
 }
-resetEl.onclick=()=>{count=0;lastSound=0;setIndex=0;render();resetWatch()};
+resetEl.onclick=()=>{count=0;pending=null;setIndex=-1;bag=[];render();resetWatch()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
  explode();
  ensureAudio();
 }
-// after reopening the browser the audio context starts suspended and resume() is async:
-// wait until it's actually running, otherwise sounds get scheduled at t=0 and swallowed
-function makeCtx(){
- try { navigator.audioSession.type='playback' } catch {} // ignore the silent switch on iOS
- try { ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); } catch { ctx=null; }
- if(ctx && !master){ // one master bus so overlapping taps don't clip
-  master=ctx.createGain(); master.gain.value=0.9;
-  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-12; comp.ratio.value=6; comp.attack.value=0.003; comp.release.value=0.12;
-  master.connect(comp).connect(ctx.destination);
+// A restored tab can have a running but silent audio device. Rebuild on the next tap.
+function retireAudio(){
+ const old=ctx;
+ ctx=master=previous=pending=null;
+ if(old && old.state!=='closed')old.close().catch(()=>{});
+}
+addEventListener('pagehide',retireAudio);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)retireAudio()});
+function wake(){
+ const session=ctx;
+ if(!session)return;
+ function flush(){
+  if(session!==ctx || session.state!=='running' || !pending)return;
+  const tap=pending;pending=null;
+  if(performance.now()-tap.time<600)playSound(tap.sound);
  }
- return ctx;
+ if(session.state==='running')flush();
+ else session.resume().then(flush,()=>{if(session===ctx)retireAudio()});
 }
+// Touch browsers may only grant playback on release.
+for(const event of ['touchend','pointerup','click','focus','pageshow'])
+ addEventListener(event,()=>{if(pending)wake()},{passive:true});
 function ensureAudio(){
- // Safari comes back from a closed/backgrounded tab with the context
- // 'interrupted' or 'closed'; it will never make sound again, so start a fresh one
- if(!ctx || ctx.state==='closed' || ctx.state==='interrupted') makeCtx();
- if(!ctx) return;
- const play=()=>{ if(ctx && ctx.state==='running') playSound(); };
- if(ctx.state==='running'){ play(); return; }
- // resume() must happen inside the tap gesture; wait for it before playing
- let p; try { p=ctx.resume(); } catch {}
- if(p&&p.then) p.then(play,()=>{});
- else play();
+ if(ctx && (['closed','interrupted'].includes(ctx.state) || (pending && performance.now()-pending.time>600)))retireAudio();
+ if(!ctx){
+  try{navigator.audioSession.type='playback'}catch{}
+  try{ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch{return}
+  master=ctx.createDynamicsCompressor();
+  master.threshold.value=-7;master.knee.value=6;master.ratio.value=10;
+  master.attack.value=.002;master.release.value=.09;
+  master.connect(ctx.destination);
+ }
+ pending={sound:soundFor(count),time:performance.now()};
+ wake();
 }
-// unlock/resume audio as early as possible in the tap gesture, without making a sound
-for(const ev of ['touchstart','pointerdown','keydown']) addEventListener(ev,()=>{
- if(!ctx || ctx.state==='closed' || ctx.state==='interrupted') makeCtx();
- if(ctx && ctx.state!=='running'){ try { ctx.resume(); } catch {} }
-},{passive:true,capture:true});
-// some browsers suspend audio when the tab is hidden; wake it back up on return or focus
-addEventListener('visibilitychange',()=>{ if(!document.hidden && ctx && ctx.state==='suspended') ctx.resume() });
-addEventListener('focus',()=>{ if(ctx && ctx.state==='suspended') ctx.resume() });
 // any mouse/pointer tap anywhere on the page (except the Reset link) counts as a tap
 addEventListener('pointerdown',e=>{
  if(e.button!==0 && e.pointerType==='mouse')return;
@@ -272,187 +275,82 @@ addEventListener('keydown',e=>{
  strike();
 });
 addEventListener('keyup',()=>hit.classList.remove('pressed'));
-// sounds are synthesized with Web Audio - no audio files. Family friendly!
-const SOUNDS = [
-  ['DING', ding],            // first 49 taps
-  ['MOO', moo],              // 100-199
-  ['MEOW', meow],            // 200-299
-  ['QUACK', quack],          // 300-399
-  ['BOING', boing],          // 400-499
-  ['POP', pop],              // 500-599
-  ['WHISTLE', whistle],      // 600-699
-  ['HONK', honk],            // 700-799
-  ['RIBBIT', ribbit],        // 800-899
-  ['TADA!', tada],
-  ['WOOF', woof],
-  ['TWEET', tweet],
-  ['OINK', oink],
-  ['CLUCK', cluck],
-  ['DRUM', drum],
-  ['BUBBLE', bubble],
-  ['SIREN', siren],
-  ['ZAP', zap],
-  ['BRRING', bring],
-  ['HOO', hoo],
-  ['FART', fart],
-  ['HONK HONK', bigHonk]
-];
-
-function voice(t, out, type, freq, amp, dur, opts = {}) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t + (opts.delay || 0));
-  if (opts.slide) o.frequency.exponentialRampToValueAtTime(opts.slide, t + (opts.delay || 0) + dur);
-  if (opts.vibrato) {
-    const l = ctx.createOscillator(), lg = ctx.createGain();
-    l.frequency.value = opts.vibrato[0]; lg.gain.value = opts.vibrato[1];
-    l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + (opts.delay || 0) + dur + .05);
+// Cartoon calls: delay, duration, pitch contour, vowel resonance, flutter rate/depth.
+const calls={
+ ding:[[0,.55,[830,830]]],
+ duck:[[0,.17,[285,365,245,185],1150,38,.04],[.19,.13,[340,290,196],980]],
+ kitten:[[0,.43,[460,750,780,590,365,310],1550,7,.035]],
+ pony:[[0,.23,[420,900,980],1850],[.22,.39,[970,700,460,295],1350,14,.14]],
+ frog:[[0,.13,[175,285,195],720,34,.16],[.14,.21,[220,162,140],565,28,.2]],
+ chicken:[[0,.08,[530,290],1250],[.11,.07,[480,275],1250],[.22,.25,[355,720,510,290],1550,22,.04]],
+ puppy:[[0,.16,[235,490,240,125],870],[.21,.19,[215,385,165,120],730]],
+ sheep:[[0,.46,[250,365,340,270,205],1100,12,.12]],
+ owl:[[0,.21,[410,515,420]],[.25,.32,[385,435,340],0,6,.03]],
+ piglet:[[0,.18,[145,205,345,175],810,48,.11],[.21,.14,[185,290,170],960,52,.1]],
+ cow:[[0,.53,[155,235,240,222,178,132],480,6,.035]],
+ monkey:[[0,.1,[390,690,460],740],[.12,.11,[450,800,550],890],[.25,.22,[510,1030,660,480],1220]],
+ chick:[[0,.1,[1250,1970,1420]],[.125,.09,[1380,2110,1600]],[.24,.13,[1550,2020,1150]]],
+ donkey:[[0,.22,[350,785,850],1590,10,.05],[.21,.33,[460,225,182,133],690,18,.09]],
+ seal:[[0,.17,[340,220,165],580,23,.06],[.21,.19,[390,250,176],660]],
+ elephant:[[0,.42,[320,680,715,650,335],1750,21,.07]],
+ spring:[[0,.44,[430,145,630,225,515,320],0,15,.1]],
+ bubbles:[[0,.1,[310,880]],[.105,.1,[420,1150]],[.215,.14,[550,1480]]],
+ squeak:[[0,.16,[620,1450,900],1650],[.17,.17,[930,1350,490],1600]],
+ slide:[[0,.39,[510,1120,1390,880,230],0,9,.045]]
+};
+let setIndex=-1,bag=[],current;
+function soundFor(n){
+ const idx=Math.floor((n-1)/STEP);
+ if(idx!==setIndex){
+  setIndex=idx;
+  if(!idx){bag=Object.keys(calls).slice(1);current='ding'}
+  else current=bag.splice(Math.floor(rand()*bag.length),1)[0];
+ }
+ return current;
+}
+const clips=new Map();
+function clip(name){
+ if(clips.has(name))return clips.get(name);
+ const rate=24000,parts=calls[name];
+ const buffer=ctx.createBuffer(1,Math.ceil(rate*Math.max(...parts.map(([d,len])=>d+len))),rate);
+ const data=buffer.getChannelData(0);
+ for(const [delay,len,pitches,vowel,flutter=0,depth=0] of parts){
+  let phase=0;
+  for(let i=0;i<Math.round(len*rate);i++){
+   const t=i/rate,u=t/len,x=u*(pitches.length-1),k=Math.floor(x);
+   const f=(pitches[k]+(pitches[k+1]-pitches[k])*(x-k))*(1+depth*Math.sin(tau*t*flutter));
+   phase+=tau*f/rate;
+   let v=Math.sin(phase);
+   if(name==='ding')v=(v+.4*Math.sin(2.71*phase))*Math.exp(-5*u);
+   else if(vowel){
+    // Emphasize harmonics near the vowel, keeping low calls audible on phones.
+    v*=.46;
+    for(let j=2;j<=14 && j*f<6500;j++){
+     const distance=(j*f-vowel)/(.31*vowel);
+     v+=Math.sin(j*phase)*(.58*Math.exp(-distance*distance)+.22/j);
+    }
+   }
+   data[Math.round(delay*rate)+i]+=v*Math.min(1,t/.009,(1-u)*4);
   }
-  if (opts.bend) {
-    const p = t + (opts.delay || 0);
-    for (const [f, at] of opts.bend) o.frequency.exponentialRampToValueAtTime(f, p + at);
-  }
-  const s = t + (opts.delay || 0);
-  g.gain.setValueAtTime(0, s);
-  g.gain.linearRampToValueAtTime(amp, s + (opts.attack || .01));
-  g.gain.exponentialRampToValueAtTime(.0001, s + dur);
-  let node = o;
-  if (opts.filter) {
-    const f = ctx.createBiquadFilter()
-    f.type = opts.filter; f.frequency.value = opts.cutoff || 1200; f.Q.value = opts.q || 1;
-    node = o.connect(f);
-  }
-  node.connect(g).connect(out);
-  o.start(s); o.stop(s + dur + .05);
+ }
+ // Match the loudest 60 ms of each call, then round off peaks.
+ let energy=0,max=0;
+ for(let i=0;i<data.length;i++){
+  energy+=data[i]**2-(data[i-1440]||0)**2;max=Math.max(max,energy);
+ }
+ const gain=(name==='ding'?.095:.32)/Math.sqrt(max/1440);
+ for(let i=0;i<data.length;i++)data[i]=.85*Math.tanh(data[i]*gain);
+ clips.set(name,buffer);return buffer;
 }
-
-function ding(t, out) {
-  for (const [ratio, amp, decay] of [[1, 1, 2.2], [2.0, .6, 1.6], [2.76, .5, 1.2], [5.4, .3, .7], [8.9, .15, .4]]) {
-    voice(t, out, 'sine', 880 * ratio, amp * .5, decay, { attack: .004 });
-  }
-}
-function moo(t, out) {
-  voice(t, out, 'sawtooth', 165, .5, .75, { attack: .12, bend: [[150, .2], [120, .5], [105, .75]], vibrato: [6, 4], filter: 'lowpass', cutoff: 500 });
-  voice(t, out, 'triangle', 82, .25, .7, { attack: .15, bend: [[60, .7]] });
-}
-function meow(t, out) {
-  voice(t, out, 'sawtooth', 520, .9, .55, { attack: .06, bend: [[900, .18], [700, .35], [420, .55]], vibrato: [7, 12], filter: 'bandpass', cutoff: 1600, q: 2 });
-}
-function quack(t, out) {
-  voice(t, out, 'sawtooth', 320, 1.1, .18, { attack: .015, bend: [[240, .12], [200, .18]], filter: 'bandpass', cutoff: 900, q: 3 });
-  voice(t, out, 'sawtooth', 310, 1.0, .16, { delay: .22, attack: .015, bend: [[230, .1]], filter: 'bandpass', cutoff: 900, q: 3 });
-}
-function boing(t, out) {
-  voice(t, out, 'sine', 160, .7, .7, { attack: .005, bend: [[90, .2], [420, .35], [260, .5], [380, .62], [300, .7]], vibrato: [14, 18] });
-}
-function pop(t, out) {
-  voice(t, out, 'sine', 900, .7, .14, { attack: .002, bend: [[180, .12]] });
-  voice(t, out, 'triangle', 1400, .3, .08, { attack: .002, bend: [[300, .07]] });
-}
-function whistle(t, out) {
-  voice(t, out, 'sine', 600, .6, .55, { attack: .05, bend: [[1500, .45], [1700, .55]], vibrato: [9, 14] });
-}
-function honk(t, out) {
-  for (const d of [0, .22]) {
-    voice(t, out, 'square', 330, .9, .16, { delay: d, attack: .01, filter: 'lowpass', cutoff: 1400 });
-    voice(t, out, 'sawtooth', 415, .75, .16, { delay: d, attack: .01, filter: 'lowpass', cutoff: 1400 });
-  }
-}
-function bigHonk(t, out) {
-  for (const d of [0, .16, .32]) {
-    voice(t, out, 'square', 220, 1.0, .13, { delay: d, attack: .008, filter: 'lowpass', cutoff: 1100 });
-    voice(t, out, 'sawtooth', 277, .8, .13, { delay: d, attack: .008, filter: 'lowpass', cutoff: 1100 });
-    voice(t, out, 'square', 330, .5, .13, { delay: d, attack: .008, filter: 'lowpass', cutoff: 1800 });
-  }
-}
-function fart(t, out) {
-  // silly raspberry: buzzy mid-range sawtooth with flapping pitch (kept above ~180Hz so phone speakers can play it)
-  voice(t, out, 'sawtooth', 230, 1.0, .45, { attack: .01, bend: [[150, .16], [200, .28], [120, .45]], vibrato: [30, 40], filter: 'lowpass', cutoff: 1100, q: 4 });
-  voice(t, out, 'square', 180, .55, .4, { attack: .02, bend: [[130, .16], [170, .3], [110, .4]], vibrato: [26, 22], filter: 'bandpass', cutoff: 700, q: 3 });
-}
-function ribbit(t, out) {
-  for (const d of [0, .28]) {
-    voice(t, out, 'sawtooth', 190, 1.2, .22, { delay: d, attack: .02, bend: [[140, .1], [210, .2]], vibrato: [28, 30], filter: 'bandpass', cutoff: 700, q: 4 });
-  }
-}
-function tada(t, out) {
-  const notes = [523.25, 659.25, 783.99, 1046.5];
-  notes.forEach((f, i) => voice(t, out, 'square', f, .3, i === 3 ? .7 : .22, { delay: i * .12, attack: .01, filter: 'lowpass', cutoff: 2200 }));
-  voice(t, out, 'triangle', 523.25, .25, .9, { delay: .36 });
-  voice(t, out, 'triangle', 659.25, .2, .9, { delay: .36 });
-}
-
-function woof(t, out) {
-  for (const d of [0, .26]) {
-    voice(t, out, 'sawtooth', 240, .55, .16, { delay: d, attack: .01, bend: [[150, .08], [110, .16]], filter: 'lowpass', cutoff: 900 });
-    voice(t, out, 'square', 120, .2, .14, { delay: d, attack: .01, filter: 'lowpass', cutoff: 700 });
-  }
-}
-function tweet(t, out) {
-  for (const d of [0, .16, .34]) {
-    voice(t, out, 'sine', 1900, .55, .12, { delay: d, attack: .01, bend: [[2500, .05], [1700, .12]] });
-  }
-}
-function oink(t, out) {
-  for (const d of [0, .22]) {
-    voice(t, out, 'sawtooth', 150, 1.1, .16, { delay: d, attack: .02, bend: [[210, .06], [140, .12], [180, .16]], filter: 'bandpass', cutoff: 600, q: 3 });
-  }
-}
-function cluck(t, out) {
-  for (const d of [0, .14, .26]) {
-    voice(t, out, 'square', 480, 1.0, .09, { delay: d, attack: .005, bend: [[300, .08]], filter: 'bandpass', cutoff: 1100, q: 4 });
-  }
-}
-function drum(t, out) {
-  voice(t, out, 'sine', 140, .9, .22, { attack: .002, bend: [[55, .2]] });
-  voice(t, out, 'triangle', 220, .35, .07, { attack: .002, bend: [[120, .06]] });
-}
-function bubble(t, out) {
-  for (const [d, f] of [[0, 300], [.12, 420], [.22, 560]]) {
-    voice(t, out, 'sine', f, .6, .12, { delay: d, attack: .005, bend: [[f * 1.9, .1]] });
-  }
-}
-function siren(t, out) {
-  for (const d of [0, .35]) {
-    voice(t, out, 'triangle', 600, .5, .35, { delay: d, attack: .03, bend: [[1100, .16], [600, .35]] });
-  }
-}
-function zap(t, out) {
-  voice(t, out, 'sawtooth', 1400, .45, .22, { attack: .002, bend: [[120, .2]], vibrato: [45, 300], filter: 'lowpass', cutoff: 2400 });
-  voice(t, out, 'square', 700, .2, .16, { attack: .002, bend: [[80, .15]] });
-}
-function bring(t, out) {
-  for (const d of [0, .22]) {
-    voice(t, out, 'square', 1050, .7, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
-    voice(t, out, 'square', 1280, .5, .16, { delay: d, attack: .005, filter: 'bandpass', cutoff: 1800, q: 2 });
-  }
-}
-function hoo(t, out) {
-  for (const d of [0, .34]) {
-    voice(t, out, 'sine', 380, .6, .28, { delay: d, attack: .05, bend: [[330, .28]], vibrato: [5, 3] });
-  }
-}
-
-// taps 1-50 are always DING; after that each 50-tap set (51-100, 101-150, ...)
-// gets one random sound and keeps it for the whole set
-let lastSound = 0, setSound = 0, setIndex = -1;
-function soundFor(count) {
-  if (count <= 50) { setIndex = -1; lastSound = 0; return 0; }
-  const idx = Math.floor((count - 51) / 50);
-  if (idx !== setIndex) {
-    setIndex = idx;
-    const pool = SOUNDS.map((_, i) => i).filter(i => i !== lastSound);
-    setSound = lastSound = pool[(Math.random() * pool.length) | 0];
-  }
-  return setSound;
-}
-function playSound() {
-  if (!ctx) return;
-  const t = ctx.currentTime, out = ctx.createGain();
-  if(previous){ const old=previous; old.gain.setTargetAtTime(0,t,.03); setTimeout(()=>{try{old.disconnect()}catch{}},400); }
-  previous=out;
-  out.gain.value = 0.35; out.connect(master || ctx.destination);
-  const [, fn] = SOUNDS[soundFor(count)];
-  fn(t, out);
+function playSound(name){
+ const src=ctx.createBufferSource(),out=ctx.createGain();
+ src.buffer=clip(name);
+ if(name!=='ding')src.playbackRate.value=.89+rand()*.23;
+ const t=ctx.currentTime;
+ if(previous)previous.gain.setTargetAtTime(0,t,.012);
+ previous=out;
+ src.connect(out).connect(master);
+ src.onended=()=>{out.disconnect();if(previous===out)previous=null};
+ src.start(t);
 }
 </script></html>
