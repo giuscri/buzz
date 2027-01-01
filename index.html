@@ -23,7 +23,8 @@ main{position:relative}
 #watch.run{color:#ffffffcc}
 #watch.done{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#score b.pop{animation:none}}
-.done span{filter:brightness(.82) saturate(.9)}
+#hit.done span{background:radial-gradient(ellipse at 42% 16%,#fff5b4,#ffc635 55%,#c06a00)}
+#hit.done span::after{content:"🏆";font-size:min(34vw,23svh,175px)}
 .done{box-shadow:0 0 0 5px #0e090a,0 7px 1px #ffffff20,0 0 46px color-mix(in srgb,var(--mid) 70%,transparent)}
 .done small{color:var(--hi)}
 #score small{transition:color 220ms ease}
@@ -122,6 +123,31 @@ function celebrate(){
   confetti.push({x:rand()*w,y:-20-rand()*h*.5,vx:(rand()-.5)*w*.5,vy:big*(.1+rand()*.5),r:0,w:6+rand()*8,h:9+rand()*10,a:rand()*tau,va:(rand()-.5)*12,life:2.6+rand()*2.4,c:colors[(rand()*colors.length)|0]});
  }
 }
+let finaleStart=null;
+const fireworks=[[0,.5,.56],[450,.22,.33],[820,.78,.28],[1250,.46,.17],[1750,.18,.65],[1750,.82,.65],[2350,.5,.47]];
+function finale(now){
+ if(finaleStart===null)return;
+ const elapsed=now-finaleStart;
+ if(elapsed>3900){finaleStart=null;return}
+ pen.save();pen.lineCap='round';
+ fireworks.forEach(([delay,x,y],i)=>{
+  const u=(elapsed-delay)/1500;
+  if(u<0||u>=1)return;
+  const radius=Math.min(w,h)*(i===0||i===6?.79:.44);
+  pen.globalAlpha=1-u*u;
+  pen.strokeStyle='#ffdc70';pen.lineWidth=6*(1-u);
+  pen.beginPath();pen.arc(w*x,h*y,radius*u,0,tau);pen.stroke();
+  pen.translate(w*x,h*y+90*u*u);
+  for(let j=0;j<90;j++){
+   const a=j*2.4+i,r=radius*(1-(1-u)**4)*(.45+.55*(j%7)/6);
+   const dx=Math.cos(a)*r,dy=Math.sin(a)*r;
+   pen.lineWidth=2+j%5;pen.strokeStyle=j%3?colors[(j+i)%colors.length]:'#ffdf77';
+   pen.beginPath();pen.moveTo(dx*.81,dy*.81);pen.lineTo(dx,dy);pen.stroke();
+  }
+  pen.translate(-w*x,-h*y-90*u*u);
+ });
+ pen.restore();
+}
 function draw(now){
  const dt=Math.min(.04,(now-last)/1000);last=now;
  pen.clearRect(0,0,w,h);pen.fillStyle='#f4fbff';
@@ -149,6 +175,7 @@ function draw(now){
    pen.fillStyle=f.c;pen.fillRect(-f.w/2,-f.h/2,f.w,f.h);pen.restore();return true;
   });
  }
+ if(!reduced.matches)finale(now);
  if(!reduced.matches)frame=requestAnimationFrame(draw);
 }
 addEventListener('resize',resize);reduced.addEventListener('change',resize);resize();
@@ -209,10 +236,13 @@ function bump(){
  render();
  countEl.classList.remove('pop');void countEl.offsetWidth;countEl.classList.add('pop');
  if(count%STEP===0)celebrate();
- if(count>=GOAL) stopWatch();
+ if(count===GOAL){
+  stopWatch();
+  if(!reduced.matches)finaleStart=performance.now();
+ }
  return true;
 }
-resetEl.onclick=()=>{count=0;pending=null;setIndex=-1;bag=[];render();resetWatch()};
+resetEl.onclick=()=>{finaleStart=null;confetti=[];burst=[];count=0;pending=null;setIndex=-1;bag=[];render();resetWatch()};
 const fingers=new Set();
 function strike(){
  if(!bump())return;
